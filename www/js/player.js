@@ -1,0 +1,125 @@
+// Physique volontairement simple : AABB du joueur (0.6 x 1.8 x 0.6),
+// gravité, saut, résolution des collisions axe par axe contre la grille de voxels.
+class Player {
+  constructor(world) {
+    this.world = world;
+    this.pos = new BABYLON.Vector3(8.5, 45, 8.5);
+    this.vel = new BABYLON.Vector3(0, 0, 0);
+    this.yaw = 0; this.pitch = 0;
+    this.onGround = false;
+    this.W = 0.3;          // demi-largeur
+    this.H = 1.8;          // hauteur
+    this.EYE = 1.62;       // hauteur des yeux
+    this.SPEED = 4.5;
+    this.JUMP = 8.2;
+    this.GRAVITY = -23;
+  }
+
+  // Place le joueur au-dessus du sol au spawn
+  spawn() {
+    const h = WorldGen.heightAt(Math.floor(this.pos.x), Math.floor(this.pos.z));
+    this.pos.y = Math.max(h + 2, WorldGen.SEA + 2);
+  }
+
+  eyePos() { return new BABYLON.Vector3(this.pos.x, this.pos.y + this.EYE, this.pos.z); }
+
+  forward() {
+    return new BABYLON.Vector3(
+      Math.sin(this.yaw) * Math.cos(this.pitch),
+      Math.sin(this.pitch),
+      Math.cos(this.yaw) * Math.cos(this.pitch));
+  }
+
+  inWater() {
+    return this.world.getBlock(
+      Math.floor(this.pos.x), Math.floor(this.pos.y + 0.5), Math.floor(this.pos.z)
+    ) === Blocks.B.WATER;
+  }
+
+  // L'AABB du joueur (aux pieds en pos) recouvre-t-elle un bloc solide ?
+  collides(px, py, pz) {
+    const x0 = Math.floor(px - this.W), x1 = Math.floor(px + this.W);
+    const y0 = Math.floor(py),          y1 = Math.floor(py + this.H);
+    const z0 = Math.floor(pz - this.W), z1 = Math.floor(pz + this.W);
+    for (let x = x0; x <= x1; x++)
+      for (let y = y0; y <= y1; y++)
+        for (let z = z0; z <= z1; z++)
+          if (this.world.isSolidAt(x, y, z)) return true;
+    return false;
+  }
+
+  update(dt, input) {
+    dt = Math.min(dt, 0.05);
+    const water = this.inWater();
+
+    // Direction de déplacement (relative au regard, sur le plan XZ)
+    const sin = Math.sin(this.yaw), cos = Math.cos(this.yaw);
+    const mx = input.moveX * cos + input.moveY * sin;
+    const mz = -input.moveX * sin + input.moveY * cos;
+    const speed = water ? this.SPEED * 0.55 : this.SPEED;
+    this.vel.x = mx * speed;
+    this.vel.z = mz * speed;
+
+    // Gravité / saut / nage
+    if (water) {
+      this.vel.y += this.GRAVITY * 0.25 * dt;
+      this.vel.y = Math.max(this.vel.y, -3);
+      if (input.jump) this.vel.y = 3.5;             // remonter
+    } else {
+      this.vel.y += this.GRAVITY * dt;
+      if (input.jump && this.onGround) { this.vel.y = this.JUMP; this.onGround = false; }
+    }
+
+    // Déplacement axe par axe (résolution de collision simple et stable)
+    let nx = this.pos.x + this.vel.x * dt;
+    if (!this.collides(nx, this.pos.y, this.pos.z)) this.pos.x = nx;
+
+    let nz = this.pos.z + this.vel.z * dt;
+    if (!this.collides(this.pos.x, this.pos.y, nz)) this.pos.z = nz;
+
+    let ny = this.pos.y + this.vel.y * dt;
+    if (this.collides(this.pos.x, ny, this.pos.z)) {
+      if (this.vel.y < 0) this.onGround = true;
+      this.vel.y = 0;
+    } else {
+      this.pos.y = ny;
+      this.onGround = false;
+    }
+
+    // Filet de sécurité : chute hors du monde
+    if (this.pos.y < -10) this.spawn();
+  }
+
+  // Raycast voxel (algorithme DDA d'Amanatides & Woo).
+  // Renvoie { hit:{x,y,z}, prev:{x,y,z} } ou null. Portée : 6 blocs.
+  raycast(maxDist = 6) {
+    const o = this.eyePos(), d = this.forward();
+    let x = Math.floor(o.x), y = Math.floor(o.y), z = Math.floor(o.z);
+    const stepX = Math.sign(d.x) || 1, stepY = Math.sign(d.y) || 1, stepZ = Math.sign(d.z) || 1;
+    const tDX = Math.abs(1 / (d.x || 1e-9)), tDY = Math.abs(1 / (d.y || 1e-9)), tDZ = Math.abs(1 / (d.z || 1e-9));
+    let tX = (stepX > 0 ? (x + 1 - o.x) : (o.x - x)) * tDX;
+    let tY = (stepY > 0 ? (y + 1 - o.y) : (o.y - y)) * tDY;
+    let tZ = (stepZ > 0 ? (z + 1 - o.z) : (o.z - z)) * tDZ;
+    let prev = { x, y, z };
+
+    for (let i = 0; i < 100; i++) {
+      const t = Math.min(tX, tY, tZ);
+      if (t > maxDist) return null;
+      prev = { x, y, z };
+      if (tX <= tY && tX <= tZ) { x += stepX; tX += tDX; }
+      else if (tY <= tZ)        { y += stepY; tY += tDY; }
+      else                      { z += stepZ; tZ += tDZ; }
+      const b = this.world.getBlock(x, y, z);
+      if (b !== Blocks.B.AIR && b !== Blocks.B.WATER)
+        return { hit: { x, y, z }, prev };
+    }
+    return null;
+  }
+
+  // Empêche de poser un bloc dans son propre corps
+  overlapsPlayer(bx, by, bz) {
+    return bx + 1 > this.pos.x - this.W && bx < this.pos.x + this.W &&
+           by + 1 > this.pos.y          && by < this.pos.y + this.H &&
+           bz + 1 > this.pos.z - this.W && bz < this.pos.z + this.W;
+  }
+}

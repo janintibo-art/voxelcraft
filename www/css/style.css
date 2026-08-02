@@ -1,0 +1,86 @@
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+html, body {
+  width: 100%; height: 100%;
+  overflow: hidden;
+  background: #5c9dd6;
+  touch-action: none;
+  -webkit-user-select: none; user-select: none;
+  font-family: "Courier New", monospace;
+}
+
+#game { width: 100%; height: 100%; display: block; outline: none; }
+
+#crosshair {
+  position: fixed; top: 50%; left: 50%;
+  transform: translate(-50%, -50%);
+  color: rgba(255,255,255,.85);
+  font-size: 26px; font-weight: bold;
+  text-shadow: 0 0 3px rgba(0,0,0,.6);
+  pointer-events: none;
+}
+
+/* Joystick virtuel (gauche) */
+#joystick {
+  position: fixed; left: 24px; bottom: 90px;
+  width: 120px; height: 120px;
+  border: 2px solid rgba(255,255,255,.35);
+  border-radius: 50%;
+  background: rgba(0,0,0,.15);
+}
+#stick {
+  position: absolute; left: 50%; top: 50%;
+  width: 52px; height: 52px;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  background: rgba(255,255,255,.45);
+}
+
+/* Boutons d'action (droite) */
+#buttons {
+  position: fixed; right: 20px; bottom: 90px;
+  display: flex; flex-direction: column; gap: 12px;
+}
+#buttons button {
+  width: 64px; height: 64px;
+  border: 2px solid rgba(255,255,255,.4);
+  border-radius: 50%;
+  background: rgba(0,0,0,.25);
+  color: #fff; font-size: 26px;
+  touch-action: none;
+}
+#buttons button:active { background: rgba(255,255,255,.35); }
+
+/* Hotbar (bas centre) */
+#hotbar {
+  position: fixed; bottom: 12px; left: 50%;
+  transform: translateX(-50%);
+  display: flex; gap: 6px;
+}
+.slot {
+  width: 48px; height: 48px;
+  border: 2px solid rgba(255,255,255,.35);
+  border-radius: 6px;
+  background-size: cover;
+  image-rendering: pixelated;
+}
+.slot.selected { border-color: #ffe14d; box-shadow: 0 0 8px #ffe14d; }
+
+#info {
+  position: fixed; top: 8px; left: 8px;
+  color: rgba(255,255,255,.8); font-size: 12px;
+  text-shadow: 1px 1px 2px #000;
+  pointer-events: none; white-space: pre;
+}
+
+#loading {
+  position: fixed; inset: 0;
+  background: #23150c;
+  color: #e8d9b0;
+  display: flex; flex-direction: column;
+  align-items: center; justify-content: center; gap: 10px;
+  z-index: 100;
+}
+.loading-title { font-size: 34px; letter-spacing: 4px; font-weight: bold; }
+.loading-sub { font-size: 14px; opacity: .7; animation: blink 1.2s infinite; }
+@keyframes blink { 50% { opacity: .25; } }

@@ -1,0 +1,11 @@
+{
+  "appId": "com.example.voxelcraft",
+  "appName": "VoxelCraft",
+  "webDir": "www",
+  "server": {
+    "androidScheme": "https"
+  },
+  "android": {
+    "backgroundColor": "#5c9dd6"
+  }
+}

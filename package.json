@@ -1,0 +1,11 @@
+{
+  "name": "voxelcraft",
+  "version": "1.0.0",
+  "description": "Moteur de voxels type Minecraft en Babylon.js (Capacitor / APK)",
+  "private": true,
+  "dependencies": {
+    "@capacitor/android": "^6.1.0",
+    "@capacitor/cli": "^6.1.0",
+    "@capacitor/core": "^6.1.0"
+  }
+}
