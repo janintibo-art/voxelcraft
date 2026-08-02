@@ -23,7 +23,7 @@ const Effects = (() => {
     try {
       if (hand) hand.dispose();
       hand = BABYLON.MeshBuilder.CreateBox("hand", {
-        size: 0.32, faceUV: Blocks.boxFaceUV(blockId), wrap: true
+        size: 0.20, faceUV: Blocks.boxFaceUV(blockId), wrap: true
       }, scene);
       hand.material = atlasMat;
       hand.parent = camera;
@@ -111,9 +111,9 @@ const Effects = (() => {
       }
       const s = swingT > 0 ? Math.sin(swingT * Math.PI) : 0;
       hand.position.set(
-        0.30 - s * 0.06,
-        -0.26 + Math.sin(bobPhase * 2) * 0.022 * bobAmount - s * 0.14,
-        0.62 - s * 0.08
+        0.34 - s * 0.05,
+        -0.30 + Math.sin(bobPhase * 2) * 0.018 * bobAmount - s * 0.11,
+        0.74 - s * 0.06
       );
       hand.rotation.set(0.22 + s * 0.9, -0.5 + s * 0.4, 0.1 - s * 0.5);
     }

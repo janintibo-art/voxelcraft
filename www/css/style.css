@@ -282,3 +282,13 @@ body.has-ui .slot.selected { border-color: transparent; }
 .char-row.busy { opacity: .55; }
 .char-row:active { transform: scale(.98); }
 .chars-hint { margin-top: 18px; font-size: 12px; opacity: .5; line-height: 1.5; }
+
+/* Bandeau d'erreur : visible uniquement si une exception survient */
+#jserror {
+  position: fixed; top: 0; left: 0; right: 0; z-index: 200;
+  background: #8e2f24; color: #fff;
+  font-size: 11px; line-height: 1.4;
+  padding: calc(6px + env(safe-area-inset-top)) 10px 6px;
+  word-break: break-word;
+}
+#jserror[hidden] { display: none; }

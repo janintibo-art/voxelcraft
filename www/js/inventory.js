@@ -49,7 +49,7 @@ const CraftUI = (() => {
   function build() {
     panel = document.getElementById("craft");
     list = document.getElementById("craft-list");
-    tap(document.getElementById("craft-close"), toggle);
+    UI.tap(document.getElementById("craft-close"), toggle);
 
     for (const r of Inventory.RECIPES) {
       const row = document.createElement("div");
@@ -83,7 +83,7 @@ const CraftUI = (() => {
       const btn = document.createElement("button");
       btn.className = "recipe-btn";
       btn.textContent = "Fabriquer";
-      tap(btn, () => {
+      UI.tap(btn, () => {
         if (!Inventory.canCraft(r)) return;
         Inventory.craft(r);
         row.classList.add("crafted");
@@ -99,13 +99,6 @@ const CraftUI = (() => {
     }
     refresh();
     Inventory.onChange(refresh);
-  }
-
-  // Un seul point d'entrée pour le toucher : sur mobile, `click` peut être
-  // retardé ou avalé, `touchstart` répond tout de suite.
-  function tap(el, fn) {
-    el.addEventListener("touchstart", e => { e.preventDefault(); fn(); }, { passive: false });
-    el.addEventListener("click", e => { if (e.detail !== 0) fn(); });
   }
 
   function notify(msg) {

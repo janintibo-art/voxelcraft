@@ -101,22 +101,11 @@ class Controls {
   }
 
   _buttons() {
-    const hold = (elId, on, off) => {
-      const el = document.getElementById(elId);
-      el.addEventListener("touchstart", e => { e.preventDefault(); on(); }, { passive: false });
-      el.addEventListener("touchend", e => { e.preventDefault(); off && off(); }, { passive: false });
-      el.addEventListener("touchcancel", () => off && off());
-      el.addEventListener("mousedown", on);
-      el.addEventListener("mouseup", () => off && off());
-      el.addEventListener("mouseleave", () => off && off());
-    };
-    hold("btn-jump",  () => this.input.jump = true, () => this.input.jump = false);
-    hold("btn-break", () => this.breaking = true,   () => this.breaking = false);
-    hold("btn-place", () => this.placing = true,    () => this.placing = false);
-    const craftBtn = document.getElementById("btn-craft");
-    craftBtn.addEventListener("touchstart", e => { e.preventDefault(); CraftUI.toggle(); },
-                              { passive: false });
-    craftBtn.addEventListener("click", e => { if (e.detail !== 0) CraftUI.toggle(); });
+    const el = id => document.getElementById(id);
+    UI.hold(el("btn-jump"),  () => this.input.jump = true, () => this.input.jump = false);
+    UI.hold(el("btn-break"), () => this.breaking = true,   () => this.breaking = false);
+    UI.hold(el("btn-place"), () => this.placing = true,    () => this.placing = false);
+    UI.tap(el("btn-craft"), () => CraftUI.toggle());
   }
 
   _hotbar() {
@@ -127,9 +116,7 @@ class Controls {
       slot.style.backgroundImage = `url(${Blocks.iconFor(b)})`;
       slot.innerHTML = `<span class="qty">0</span>`;
       slot.title = Blocks.NAMES[b];
-      const pick = e => { e.preventDefault(); this.select(i); };
-      slot.addEventListener("touchstart", pick, { passive: false });
-      slot.addEventListener("mousedown", pick);
+      UI.tap(slot, () => this.select(i));
       bar.appendChild(slot);
     });
     const sync = () => {

@@ -131,7 +131,7 @@ window.__start = function () {
         const ok = await Character.load(scene, entry.id);
         row.textContent = entry.name;
         row.classList.remove("busy");
-        if (!ok) { flash("Personnage indisponible"); return; }
+        if (!ok) { flash("Chargement impossible : " + entry.name); return; }
         [...charsList.children].forEach(c =>
           c.classList.toggle("active", c.dataset.id === entry.id));
         viewBtn.classList.remove("hidden");
@@ -139,25 +139,25 @@ window.__start = function () {
         viewBtn.classList.add("active");
         charsPanel.classList.add("hidden");
       };
-      row.addEventListener("touchstart", choose, { passive: false });
-      row.addEventListener("click", e => { if (e.detail !== 0) choose(e); });
+      UI.tap(row, choose);
       charsList.appendChild(row);
     }
   }
   buildCharacterMenu();
 
-  const togglePanel = (el) => el.classList.toggle("hidden");
-  const bindTap = (id, fn) => {
-    const el = document.getElementById(id);
-    el.addEventListener("touchstart", e => { e.preventDefault(); fn(); }, { passive: false });
-    el.addEventListener("click", e => { if (e.detail !== 0) fn(); });
-  };
-  bindTap("btn-char", () => togglePanel(charsPanel));
-  bindTap("chars-close", () => charsPanel.classList.add("hidden"));
-  bindTap("btn-view", () => viewBtn.classList.toggle("active", Character.toggleView()));
+  UI.tap(document.getElementById("btn-char"),
+         () => charsPanel.classList.toggle("hidden"));
+  UI.tap(document.getElementById("chars-close"),
+         () => charsPanel.classList.add("hidden"));
+  UI.tap(viewBtn, () => viewBtn.classList.toggle("active", Character.toggleView()));
 
   Character.load(scene, saved.character || "player").then(ok => {
-    if (!ok) return;
+    if (!ok) {
+      const hint = document.querySelector(".chars-hint");
+      if (hint) hint.textContent =
+        "Le chargeur 3D n'a pas pu démarrer : les personnages sont indisponibles.";
+      return;
+    }
     viewBtn.classList.remove("hidden");
     [...charsList.children].forEach(c =>
       c.classList.toggle("active", c.dataset.id === Character.currentId));

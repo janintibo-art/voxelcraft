@@ -13,6 +13,7 @@
   <div id="crosshair"></div>
   <div id="info"></div>
   <div id="toast"></div>
+  <div id="jserror" hidden></div>
 
   <div id="joystick"><div id="stick"></div></div>
 
@@ -55,6 +56,22 @@
   <!-- Atlas de textures et habillage fournis (facultatifs).
        Absents = textures générées par code, interface en glyphes. -->
   <script>
+    // Sans console accessible sur mobile, une erreur JS passe inaperçue et
+    // tout semble simplement « ne pas répondre ». On l'affiche.
+    window.addEventListener("error", function (e) {
+      var box = document.getElementById("jserror");
+      if (!box) return;
+      box.hidden = false;
+      box.textContent = (e.message || "erreur") + " — " +
+        String(e.filename || "").split("/").pop() + ":" + (e.lineno || "?");
+    });
+    window.addEventListener("unhandledrejection", function (e) {
+      var box = document.getElementById("jserror");
+      if (!box) return;
+      box.hidden = false;
+      box.textContent = "promesse rejetée : " + (e.reason && e.reason.message || e.reason);
+    });
+
     window.__atlasImage = null;
     window.__hasUI = false;
     window.__hasSky = false;
@@ -92,6 +109,7 @@
   <script src="js/lib/babylonjs.loaders.min.js"
           onerror="var s=document.createElement('script');s.src='https://cdn.babylonjs.com/loaders/babylonjs.loaders.min.js';document.head.appendChild(s);"></script>
 
+  <script src="js/ui.js"></script>
   <script src="js/noise.js"></script>
   <script src="js/blocks.js"></script>
   <script src="js/save.js"></script>
