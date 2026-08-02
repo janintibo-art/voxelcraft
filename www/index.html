@@ -22,6 +22,7 @@
     <button id="btn-break" aria-label="Casser">⛏</button>
     <button id="btn-place" aria-label="Poser">▣</button>
   </div>
+  <button id="btn-view" class="hidden" aria-label="Changer de vue">👁</button>
 
   <div id="hotbar"></div>
 
@@ -34,13 +35,52 @@
   </div>
 
   <div id="loading">
+    <img id="loading-logo" src="assets/ui/logo.png" alt="" onerror="this.remove()">
     <div class="loading-title">VOXELCRAFT</div>
     <div class="loading-sub">Génération du monde</div>
     <div class="loading-track"><div id="loading-bar"></div></div>
   </div>
 
+  <!-- Atlas de textures et habillage fournis (facultatifs).
+       Absents = textures générées par code, interface en glyphes. -->
+  <script>
+    window.__atlasImage = null;
+    window.__hasUI = false;
+    window.__hasSky = false;
+    window.__assetsReady = false;
+    (function () {
+      var pending = 3;
+      function done() {
+        if (--pending > 0) return;
+        if (window.__assetsReady) return;
+        window.__assetsReady = true;
+        if (window.__boot) window.__boot();
+      }
+      var atlas = new Image();
+      atlas.onload = function () { window.__atlasImage = atlas; done(); };
+      atlas.onerror = done;
+      atlas.src = "assets/atlas.png";
+
+      var ui = new Image();
+      ui.onload = function () { window.__hasUI = true; document.body.classList.add("has-ui"); done(); };
+      ui.onerror = done;
+      ui.src = "assets/ui/btn_break.png";
+
+      var sky = new Image();
+      sky.onload = function () { window.__hasSky = true; window.__skyImage = sky; done(); };
+      sky.onerror = done;
+      sky.src = "assets/ui/sky.png";
+
+      setTimeout(function () { pending = 1; done(); }, 4000);   // filet de sécurité
+    })();
+  </script>
+
   <script src="js/lib/babylon.js"
-          onerror="var s=document.createElement('script');s.src='https://cdn.babylonjs.com/babylon.js';s.onload=function(){window.__start&&window.__start()};document.head.appendChild(s);"></script>
+          onerror="var s=document.createElement('script');s.src='https://cdn.babylonjs.com/babylon.js';s.onload=function(){window.__boot&&window.__boot()};document.head.appendChild(s);"></script>
+  <!-- Chargeur glTF : nécessaire uniquement pour le personnage 3D -->
+  <script src="js/lib/babylonjs.loaders.min.js"
+          onerror="var s=document.createElement('script');s.src='https://cdn.babylonjs.com/loaders/babylonjs.loaders.min.js';document.head.appendChild(s);"></script>
+
   <script src="js/noise.js"></script>
   <script src="js/blocks.js"></script>
   <script src="js/save.js"></script>
@@ -49,7 +89,16 @@
   <script src="js/chunk.js"></script>
   <script src="js/world.js"></script>
   <script src="js/player.js"></script>
+  <script src="js/character.js"></script>
   <script src="js/controls.js"></script>
   <script src="js/main.js"></script>
+
+  <script>
+    window.__boot = function () {
+      if (window.__assetsReady && typeof BABYLON !== "undefined" && window.__start)
+        window.__start();
+    };
+    window.__boot();
+  </script>
 </body>
 </html>

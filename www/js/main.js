@@ -20,6 +20,60 @@ window.__start = function () {
   scene.fogStart = 30;
   scene.fogEnd = 52;
 
+  // Voûte céleste et nuages, si les images sont fournies.
+  // Le brouillard prend la couleur de l'horizon pour que la limite de vue
+  // se fonde dans le ciel au lieu de former un anneau visible.
+  let clouds = null;
+  if (window.__hasSky) {
+    const skyTex = new BABYLON.Texture("assets/ui/sky.png", scene);
+    skyTex.wrapU = BABYLON.Texture.CLAMP_ADDRESSMODE;
+    const skyMat = new BABYLON.StandardMaterial("skyMat", scene);
+    skyMat.emissiveTexture = skyTex;
+    skyMat.diffuseColor = new BABYLON.Color3(0, 0, 0);
+    skyMat.specularColor = new BABYLON.Color3(0, 0, 0);
+    skyMat.backFaceCulling = false;
+    skyMat.disableLighting = true;
+    const dome = BABYLON.MeshBuilder.CreateSphere("sky",
+      { diameter: 300, segments: 16, sideOrientation: BABYLON.Mesh.BACKSIDE }, scene);
+    dome.material = skyMat;
+    dome.infiniteDistance = true;
+    dome.applyFog = false;
+    dome.isPickable = false;
+    dome.renderingGroupId = 0;
+
+    // Couleur de l'horizon prélevée dans l'image préchargée
+    try {
+      const img = window.__skyImage;
+      const c = document.createElement("canvas");
+      c.width = 1; c.height = 1;
+      const g = c.getContext("2d");
+      // bande située aux trois quarts de la hauteur : la zone d'horizon
+      g.drawImage(img, 0, Math.floor(img.height * 0.74), img.width, 4, 0, 0, 1, 1);
+      const p = g.getImageData(0, 0, 1, 1).data;
+      const col = new BABYLON.Color3(p[0] / 255, p[1] / 255, p[2] / 255);
+      scene.fogColor = col;
+      scene.clearColor = new BABYLON.Color4(col.r, col.g, col.b, 1);
+    } catch (e) { /* couleur par défaut conservée */ }
+
+    const cloudMat = new BABYLON.StandardMaterial("cloudMat", scene);
+    const cloudTex = new BABYLON.Texture("assets/ui/clouds.png", scene);
+    cloudTex.uScale = cloudTex.vScale = 12;
+    cloudTex.hasAlpha = true;
+    cloudMat.emissiveTexture = cloudTex;
+    cloudMat.opacityTexture = cloudTex;
+    cloudMat.diffuseColor = new BABYLON.Color3(0, 0, 0);
+    cloudMat.specularColor = new BABYLON.Color3(0, 0, 0);
+    cloudMat.disableLighting = true;
+    cloudMat.backFaceCulling = false;
+    clouds = BABYLON.MeshBuilder.CreateGround("clouds",
+      { width: 600, height: 600 }, scene);
+    clouds.material = cloudMat;
+    clouds.applyFog = false;
+    clouds.isPickable = false;
+    clouds.position.y = 96;
+    clouds._tex = cloudTex;
+  }
+
   // Lumière volontairement PLATE : tout l'ombrage vient des couleurs de sommets
   // (occlusion ambiante + orientation de face) calculées au maillage.
   const light = new BABYLON.HemisphericLight("l", new BABYLON.Vector3(0, 1, 0), scene);
@@ -57,6 +111,16 @@ window.__start = function () {
   const controls = new Controls(canvas, player);
   controls.select(6); // planches
 
+  // Personnage 3D : chargé s'il est fourni, sinon la vue reste subjective
+  Character.load(scene).then(ok => {
+    if (!ok) return;
+    const btn = document.getElementById("btn-view");
+    btn.classList.remove("hidden");
+    btn.addEventListener("click", () => {
+      btn.classList.toggle("active", Character.toggleView());
+    });
+  });
+
   // --- Surbrillance du bloc visé (12 arêtes) ---
   const E = [[0,0,0],[1,0,0],[1,0,1],[0,0,1],[0,1,0],[1,1,0],[1,1,1],[0,1,1]];
   const edges = [[0,1],[1,2],[2,3],[3,0],[4,5],[5,6],[6,7],[7,4],[0,4],[1,5],[2,6],[3,7]]
@@ -80,6 +144,7 @@ window.__start = function () {
     if (id === Blocks.B.AIR) return;
     if (world.setBlock(r.hit.x, r.hit.y, r.hit.z, Blocks.B.AIR)) {
       Inventory.add(Blocks.dropOf(id), 1);
+      Character.swing();
       buzz(15);
     }
   }
@@ -124,9 +189,22 @@ window.__start = function () {
     player.update(dt, CraftUI.isOpen ? { moveX: 0, moveY: 0, jump: false } : controls.input);
     world.update(player.pos);
 
-    camera.position.copyFrom(player.eyePos());
+    Character.update(player, controls.input);
     camera.rotation.y = player.yaw;
     camera.rotation.x = -player.pitch;
+    if (Character.isThirdPerson) {
+      // Recule la caméra derrière le joueur, en s'arrêtant au premier mur
+      const eye = player.eyePos(), f = player.forward();
+      let d = 4;
+      for (let s = 0.4; s <= 4; s += 0.4) {
+        const bx = Math.floor(eye.x - f.x * s), by = Math.floor(eye.y - f.y * s),
+              bz = Math.floor(eye.z - f.z * s);
+        if (Blocks.isOpaque(world.getBlock(bx, by, bz))) { d = Math.max(0.6, s - 0.4); break; }
+      }
+      camera.position.set(eye.x - f.x * d, eye.y - f.y * d + 0.25, eye.z - f.z * d);
+    } else {
+      camera.position.copyFrom(player.eyePos());
+    }
 
     // Bloc visé
     const aim = player.raycast();
@@ -134,6 +212,14 @@ window.__start = function () {
       highlight.setEnabled(true);
       highlight.position.set(aim.hit.x - 0.002, aim.hit.y - 0.002, aim.hit.z - 0.002);
     } else highlight.setEnabled(false);
+
+    // Nuages : suivent le joueur et dérivent lentement
+    if (clouds) {
+      clouds.position.x = player.pos.x;
+      clouds.position.z = player.pos.z;
+      clouds._tex.uOffset += dt * 0.004;
+      clouds._tex.vOffset += dt * 0.0015;
+    }
 
     // Répétition casser / poser
     breakT -= dt; placeT -= dt;
@@ -159,4 +245,3 @@ window.__start = function () {
   window.addEventListener("resize", () => engine.resize());
 };
 
-if (typeof BABYLON !== "undefined") window.__start();

@@ -26,12 +26,21 @@ jobs:
       - name: Embarquer Babylon.js (hors-ligne)
         run: |
           mkdir -p www/js/lib
-          curl -L https://cdn.babylonjs.com/babylon.js -o www/js/lib/babylon.js
+          curl -fL https://cdn.babylonjs.com/babylon.js -o www/js/lib/babylon.js
+          curl -fL https://cdn.babylonjs.com/loaders/babylonjs.loaders.min.js -o www/js/lib/babylonjs.loaders.min.js
+
+      - name: Assembler l'atlas de textures
+        run: |
+          python3 -m pip install --quiet --break-system-packages pillow || python3 -m pip install --quiet pillow
+          python3 tools/build_atlas.py
 
       - name: Générer le projet Android
         run: |
           npx cap add android
           npx cap sync android
+
+      - name: Icône et écran de démarrage
+        run: npx @capacitor/assets generate --android --assetPath assets || echo "assets/ absent, icônes par défaut conservées"
 
       - name: Compiler l'APK (debug)
         run: |

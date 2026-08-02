@@ -11,12 +11,15 @@ const Blocks = (() => {
     [B.COBBLE]: "Pierre taillée", [B.BRICK]: "Briques", [B.GLASS]: "Verre"
   };
 
-  // Tuiles de l'atlas 4x4
+  // Emplacements dans l'atlas 8x8. L'index EST le préfixe du nom de fichier
+  // dans www/assets/textures/ (ex. 04_cobblestone.png -> tuile 4).
   const T = {
     GRASS_TOP: 0, GRASS_SIDE: 1, DIRT: 2, STONE: 3,
     COBBLE: 4, SAND: 5, WOOD_SIDE: 6, WOOD_TOP: 7,
     LEAVES: 8, WATER: 9, PLANK: 10, BRICK: 11,
-    GLASS: 12
+    GLASS: 12, GRAVEL: 13, COAL: 14, IRON: 15,
+    GOLD: 16, DIAMOND: 17, BEDROCK: 18, SNOW: 19,
+    CRAFT_TOP: 20, CRAFT_SIDE: 21, FURNACE_FRONT: 22, FURNACE_SIDE: 23
   };
 
   // Pour chaque bloc : [tuile dessus, tuile côté, tuile dessous]
@@ -42,11 +45,13 @@ const Blocks = (() => {
   const DROPS = { [B.GRASS]: B.DIRT, [B.STONE]: B.COBBLE };
   const dropOf = id => DROPS[id] ?? id;
 
-  const ATLAS = 4, TILE = 16;
+  const ATLAS = 8;      // grille 8x8
+  const TILE = 16;      // taille des tuiles dessinées par code
+  const OUT = 32;       // taille des tuiles dans l'atlas final (images fournies)
 
   function uvRect(tile) {
     const col = tile % ATLAS, row = Math.floor(tile / ATLAS);
-    const s = 1 / ATLAS, e = 0.003;
+    const s = 1 / ATLAS, e = 0.0015;
     return {
       u0: col * s + e,       v0: 1 - (row + 1) * s + e,
       u1: (col + 1) * s - e, v1: 1 - row * s - e
@@ -177,29 +182,49 @@ const Blocks = (() => {
 
   let atlasCanvas = null;
 
+  // L'atlas final fait ATLAS*OUT pixels. On peint d'abord les textures
+  // générées par code (agrandies au plus proche voisin), puis on superpose
+  // www/assets/atlas.png s'il a été chargé : chaque tuile fournie recouvre
+  // la tuile procédurale, les emplacements laissés transparents la conservent.
   function buildAtlasCanvas() {
     if (atlasCanvas) return atlasCanvas;
-    const c = document.createElement("canvas");
-    c.width = ATLAS * TILE; c.height = ATLAS * TILE;
-    const ctx = c.getContext("2d");
-    ctx.fillStyle = "#808080";
-    ctx.fillRect(0, 0, c.width, c.height);
+
+    const small = document.createElement("canvas");
+    small.width = small.height = ATLAS * TILE;
+    const sctx = small.getContext("2d");
+    sctx.fillStyle = "#808080";
+    sctx.fillRect(0, 0, small.width, small.height);
     for (const [tile, paint] of Object.entries(painters)) {
       const t = +tile, ox = (t % ATLAS) * TILE, oy = Math.floor(t / ATLAS) * TILE;
       const put = (x, y, col) => {
-        if (x < 0 || x > 15 || y < 0 || y > 15) return;
-        ctx.fillStyle = col; ctx.fillRect(ox + x, oy + y, 1, 1);
+        if (x < 0 || x >= TILE || y < 0 || y >= TILE) return;
+        sctx.fillStyle = col; sctx.fillRect(ox + x, oy + y, 1, 1);
       };
       paint(put, rngFor(t + 1));
     }
+
+    const c = document.createElement("canvas");
+    c.width = c.height = ATLAS * OUT;
+    const ctx = c.getContext("2d");
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(small, 0, 0, c.width, c.height);
+
+    const img = window.__atlasImage;
+    if (img && img.width) {
+      ctx.imageSmoothingEnabled = false;
+      ctx.drawImage(img, 0, 0, c.width, c.height);
+    }
+
     atlasCanvas = c;
     return c;
   }
 
+  const tilePixels = () => ATLAS * OUT;
+
   // Texture Babylon. IMPORTANT : update(true) => inversion verticale,
   // cohérente avec uvRect (sinon les UV tombent sur les cases vides).
   function createAtlasTexture(scene) {
-    const size = ATLAS * TILE;
+    const size = tilePixels();
     const tex = new BABYLON.DynamicTexture("atlas", { width: size, height: size },
       scene, false, BABYLON.Texture.NEAREST_SAMPLINGMODE);
     tex.getContext().drawImage(buildAtlasCanvas(), 0, 0);
@@ -219,7 +244,7 @@ const Blocks = (() => {
     const ctx = c.getContext("2d");
     ctx.imageSmoothingEnabled = false;
     const col = tile % ATLAS, row = Math.floor(tile / ATLAS);
-    ctx.drawImage(src, col * TILE, row * TILE, TILE, TILE, 0, 0, 48, 48);
+    ctx.drawImage(src, col * OUT, row * OUT, OUT, OUT, 0, 0, 48, 48);
     return (iconCache[blockId] = c.toDataURL());
   }
 

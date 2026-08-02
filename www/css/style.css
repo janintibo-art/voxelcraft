@@ -162,3 +162,47 @@ html, body {
 #loading-bar { height: 100%; width: 4%; background: #6ba644; transition: width .2s; }
 
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+
+/* Bouton de changement de vue (visible seulement si un personnage 3D est fourni) */
+#btn-view {
+  position: fixed; right: 18px; top: calc(14px + env(safe-area-inset-top));
+  width: 46px; height: 46px; border-radius: 50%;
+  border: 2px solid rgba(255,255,255,.35);
+  background: rgba(20,25,35,.32); color: #fff; font-size: 18px;
+  backdrop-filter: blur(2px);
+}
+#btn-view.hidden { display: none; }
+#btn-view.active { background: rgba(255,225,77,.35); border-color: #ffe14d; }
+
+/* ------------------------------------------------------------------
+   Habillage fourni : n'entre en jeu que si www/assets/ui/ est présent
+   (la classe .has-ui est posée sur <body> après chargement des images).
+   ------------------------------------------------------------------ */
+#loading-logo {
+  width: min(70vw, 320px); height: auto;
+  image-rendering: pixelated;
+  margin-bottom: 4px;
+}
+body.has-ui .loading-title { display: none; }
+
+body.has-ui #buttons button {
+  color: transparent;
+  background-size: 62% 62%;
+  background-position: center;
+  background-repeat: no-repeat;
+}
+body.has-ui #btn-break { background-image: url("../assets/ui/btn_break.png"); }
+body.has-ui #btn-place { background-image: url("../assets/ui/btn_place.png"); }
+body.has-ui #btn-jump  { background-image: url("../assets/ui/btn_jump.png"); }
+body.has-ui #btn-craft { background-image: url("../assets/ui/btn_craft.png"); }
+body.has-ui #buttons button:active { background-color: rgba(255,255,255,.4); }
+
+/* Cadre d'emplacement par-dessus l'icône du bloc */
+body.has-ui .slot { border-color: transparent; }
+body.has-ui .slot::before {
+  content: ""; position: absolute; inset: -2px;
+  background: url("../assets/ui/slot.png") center/100% 100% no-repeat;
+  image-rendering: pixelated;
+  pointer-events: none;
+}
+body.has-ui .slot.selected { border-color: #ffe14d; }

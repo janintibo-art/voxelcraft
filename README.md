@@ -32,6 +32,17 @@ Casser un bloc l'ajoute à l'inventaire (la pierre donne de la pierre taillée, 
 
 Le workflow télécharge Babylon.js et l'embarque dans l'APK : le jeu fonctionne hors-ligne.
 
+## Assets
+
+Intégrés : 20 textures de blocs (`www/assets/textures/`), habillage d'interface
+(`www/assets/ui/`), personnage animé (`www/assets/models/player.glb`), icône et
+écran de démarrage Android (`assets/`).
+
+L'atlas est réassemblé à chaque compilation par `tools/build_atlas.py`. Les
+emplacements 20 à 23 (établi, fourneau) sont encore générés par le code : y
+déposer `20_crafting_top.png` et suivants suffit à les remplacer, sans toucher
+au code. Spécifications : `docs/ASSETS.md`.
+
 ## Test local rapide (navigateur)
 
 ```
