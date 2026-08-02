@@ -114,13 +114,53 @@ window.__start = function () {
   controls.select(6); // planches
 
   // Personnage 3D : chargé s'il est fourni, sinon la vue reste subjective
-  Character.load(scene).then(ok => {
+  const viewBtn = document.getElementById("btn-view");
+  const charsPanel = document.getElementById("chars");
+  const charsList = document.getElementById("chars-list");
+
+  function buildCharacterMenu() {
+    for (const entry of Character.ROSTER) {
+      const row = document.createElement("button");
+      row.className = "char-row";
+      row.textContent = entry.name;
+      row.dataset.id = entry.id;
+      const choose = async e => {
+        e.preventDefault();
+        row.classList.add("busy");
+        row.textContent = entry.name + " …";
+        const ok = await Character.load(scene, entry.id);
+        row.textContent = entry.name;
+        row.classList.remove("busy");
+        if (!ok) { flash("Personnage indisponible"); return; }
+        [...charsList.children].forEach(c =>
+          c.classList.toggle("active", c.dataset.id === entry.id));
+        viewBtn.classList.remove("hidden");
+        Character.setView(true);
+        viewBtn.classList.add("active");
+        charsPanel.classList.add("hidden");
+      };
+      row.addEventListener("touchstart", choose, { passive: false });
+      row.addEventListener("click", e => { if (e.detail !== 0) choose(e); });
+      charsList.appendChild(row);
+    }
+  }
+  buildCharacterMenu();
+
+  const togglePanel = (el) => el.classList.toggle("hidden");
+  const bindTap = (id, fn) => {
+    const el = document.getElementById(id);
+    el.addEventListener("touchstart", e => { e.preventDefault(); fn(); }, { passive: false });
+    el.addEventListener("click", e => { if (e.detail !== 0) fn(); });
+  };
+  bindTap("btn-char", () => togglePanel(charsPanel));
+  bindTap("chars-close", () => charsPanel.classList.add("hidden"));
+  bindTap("btn-view", () => viewBtn.classList.toggle("active", Character.toggleView()));
+
+  Character.load(scene, saved.character || "player").then(ok => {
     if (!ok) return;
-    const btn = document.getElementById("btn-view");
-    btn.classList.remove("hidden");
-    btn.addEventListener("click", () => {
-      btn.classList.toggle("active", Character.toggleView());
-    });
+    viewBtn.classList.remove("hidden");
+    [...charsList.children].forEach(c =>
+      c.classList.toggle("active", c.dataset.id === Character.currentId));
   });
 
   // --- Surbrillance du bloc visé (12 arêtes) ---
@@ -195,7 +235,7 @@ window.__start = function () {
     player.update(dt, CraftUI.isOpen ? { moveX: 0, moveY: 0, jump: false } : controls.input);
     world.update(player.pos);
 
-    Character.update(player, controls.input);
+    Character.update(player, controls.input, world);
     camera.rotation.y = player.yaw;
     camera.rotation.x = -player.pitch;
     if (Character.isThirdPerson) {

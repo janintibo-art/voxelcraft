@@ -248,3 +248,37 @@ body.has-ui .slot.selected { border-color: transparent; }
 
 /* Zone tactile confortable pour fermer */
 #craft-close { width: 46px; height: 46px; font-size: 20px; }
+
+/* --- Choix du personnage --- */
+#btn-char {
+  position: fixed; right: 18px; top: calc(68px + env(safe-area-inset-top));
+  width: 46px; height: 46px; border-radius: 50%;
+  border: 2px solid rgba(255,255,255,.35);
+  background: rgba(20,25,35,.32); color: #fff; font-size: 20px;
+  backdrop-filter: blur(2px);
+}
+#btn-char:active { background: rgba(255,255,255,.4); }
+
+#chars {
+  position: fixed; inset: 0; z-index: 60;
+  background: rgba(14,18,26,.92);
+  display: flex; flex-direction: column;
+  padding: calc(14px + env(safe-area-inset-top)) 14px 14px;
+  color: #e9e4d8;
+}
+#chars.hidden { display: none; }
+#chars-list { display: flex; flex-direction: column; gap: 10px; }
+.char-row {
+  width: 100%; text-align: left;
+  padding: 16px 18px; border-radius: 10px;
+  border: 1px solid rgba(255,255,255,.1);
+  background: rgba(255,255,255,.06);
+  color: #e9e4d8; font-size: 15px;
+  font-family: inherit;
+}
+.char-row.active {
+  border-color: #ffe14d; background: rgba(255,225,77,.14); color: #fff;
+}
+.char-row.busy { opacity: .55; }
+.char-row:active { transform: scale(.98); }
+.chars-hint { margin-top: 18px; font-size: 12px; opacity: .5; line-height: 1.5; }

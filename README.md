@@ -36,6 +36,14 @@ Casser un bloc l'ajoute à l'inventaire (la pierre donne de la pierre taillée, 
 
 Le workflow télécharge Babylon.js et l'embarque dans l'APK : le jeu fonctionne hors-ligne.
 
+## Personnages
+
+Cinq personnages sélectionnables en jeu (bouton ☺), chargés à la demande.
+Les modèles Meshy ne livrent que Walk et Run : `tools/build_characters.py`
+synthétise Idle, Jump, Fall, Mine et Swim en recombinant des poses réelles du
+squelette, recale les pieds au sol par cinématique directe, supprime le
+déplacement de la racine et ramène la texture de 6,5 Mo à 0,3 Mo.
+
 ## Assets
 
 Intégrés : 20 textures de blocs (`www/assets/textures/`), habillage d'interface

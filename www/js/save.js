@@ -32,6 +32,7 @@ const Save = (() => {
     dirty = true;
   }
   function setInventory(items) { data.inv = items; dirty = true; }
+  function setCharacter(id) { data.character = id; dirty = true; }
   function setSeed(seed) { data.seed = seed; dirty = true; }
 
   function reset() {
@@ -43,6 +44,6 @@ const Save = (() => {
   window.addEventListener("pagehide", flush);
   document.addEventListener("visibilitychange", () => { if (document.hidden) flush(); });
 
-  return { load, flush, setEdit, getEdits, setPlayer, setInventory, setSeed, reset,
-           get data() { return data; } };
+  return { load, flush, setEdit, getEdits, setPlayer, setInventory, setCharacter,
+           setSeed, reset, get data() { return data; } };
 })();

@@ -3,3 +3,4 @@ android/
 www/js/lib/babylon.js
 www/js/lib/babylonjs.loaders.min.js
 www/assets/atlas.png
+characters_src/

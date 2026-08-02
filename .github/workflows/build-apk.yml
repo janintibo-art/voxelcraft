@@ -31,8 +31,11 @@ jobs:
 
       - name: Assembler l'atlas de textures
         run: |
-          python3 -m pip install --quiet --break-system-packages pillow || python3 -m pip install --quiet pillow
+          python3 -m pip install --quiet --break-system-packages pillow numpy || python3 -m pip install --quiet pillow numpy
           python3 tools/build_atlas.py
+
+      - name: Préparer les personnages (si sources présentes)
+        run: python3 tools/build_characters.py characters_src www/assets/models || true
 
       - name: Générer le projet Android
         run: |
