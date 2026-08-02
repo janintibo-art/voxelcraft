@@ -195,14 +195,16 @@ window.__start = function () {
 
   function doPlace() {
     const r = player.raycast();
-    if (!r) return;
+    if (!r) { flash("Vise un bloc"); return; }
     const p = r.prev, id = controls.selectedBlock;
     if (Inventory.count(id) <= 0) { flash("Plus de " + Blocks.NAMES[id]); return; }
     const at = world.getBlock(p.x, p.y, p.z);
-    if (at !== Blocks.B.AIR && at !== Blocks.B.WATER) return;
-    if (player.overlapsPlayer(p.x, p.y, p.z)) return;
+    if (at !== Blocks.B.AIR && at !== Blocks.B.WATER) { flash("Emplacement occupé"); return; }
+    if (player.overlapsPlayer(p.x, p.y, p.z)) { flash("Tu es sur cet emplacement"); return; }
     if (world.setBlock(p.x, p.y, p.z, id)) {
       Inventory.take(id, 1); Effects.swing(); buzz(10);
+    } else {
+      flash("Hors de la zone chargée");
     }
   }
 
@@ -241,13 +243,13 @@ window.__start = function () {
     if (Character.isThirdPerson) {
       // Recule la caméra derrière le joueur, en s'arrêtant au premier mur
       const eye = player.eyePos(), f = player.forward();
-      let d = 4;
-      for (let s = 0.4; s <= 4; s += 0.4) {
+      let d = 4.6;
+      for (let s = 0.4; s <= 4.6; s += 0.4) {
         const bx = Math.floor(eye.x - f.x * s), by = Math.floor(eye.y - f.y * s),
               bz = Math.floor(eye.z - f.z * s);
         if (Blocks.isOpaque(world.getBlock(bx, by, bz))) { d = Math.max(0.6, s - 0.4); break; }
       }
-      camera.position.set(eye.x - f.x * d, eye.y - f.y * d + 0.25, eye.z - f.z * d);
+      camera.position.set(eye.x - f.x * d, eye.y - f.y * d + 0.55, eye.z - f.z * d);
     } else {
       camera.position.copyFrom(player.eyePos());
     }
@@ -287,7 +289,9 @@ window.__start = function () {
       infoT = 0;
       info.textContent =
         `FPS ${engine.getFps().toFixed(0)}   XYZ ${player.pos.x.toFixed(0)} ` +
-        `${player.pos.y.toFixed(0)} ${player.pos.z.toFixed(0)}`;
+        `${player.pos.y.toFixed(0)} ${player.pos.z.toFixed(0)}` +
+        (controls.breaking ? "   ⛏" : "") + (controls.placing ? "   ▣" : "") +
+        (Character.isThirdPerson ? "   [vue ext.]" : "");
     }
 
     scene.render();

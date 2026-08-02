@@ -3,7 +3,8 @@
 // simplement en vue subjective.
 const Character = (() => {
   const DIR = "assets/models/";
-  const TARGET_HEIGHT = 1.8;   // hauteur du joueur, en blocs
+  // Les modèles sont livrés déjà mis à l'échelle (1,80 m, pieds à l'origine)
+  // par tools/build_characters.py — voir « VoxelCraftRoot » dans les fichiers.
 
   const ROSTER = [
     { id: "player",        file: "player.glb",        name: "Bloc" },
@@ -42,6 +43,32 @@ const Character = (() => {
     if (!anims.idle && groups.length) anims.idle = groups[0];
   }
 
+  // Les modèles Meshy arrivent en PBR, dont le rendu vire au noir sans carte
+  // d'environnement : la scène n'a qu'une lumière plate. On repasse en
+  // matériau standard, avec la même texture, pour un rendu lisible.
+  function flattenMaterials() {
+    for (const m of meshes) {
+      const mat = m.material;
+      if (!mat) continue;
+      const isPBR = typeof mat.getClassName === "function" &&
+                    mat.getClassName().indexOf("PBR") >= 0;
+      if (!isPBR) continue;
+      try {
+        const std = new BABYLON.StandardMaterial((mat.name || "char") + "_std", scene);
+        const tex = mat.albedoTexture || mat.emissiveTexture;
+        if (tex) {
+          std.diffuseTexture = tex;
+        } else if (mat.albedoColor) {
+          std.diffuseColor = mat.albedoColor.clone();
+        }
+        std.specularColor = new BABYLON.Color3(0, 0, 0);
+        std.emissiveColor = new BABYLON.Color3(0.16, 0.16, 0.16);
+        std.backFaceCulling = mat.backFaceCulling !== false;
+        m.material = std;
+      } catch (e) { /* on garde le matériau d'origine */ }
+    }
+  }
+
   function clear() {
     if (current) { current.stop(); current = null; }
     for (const g of Object.values(anims)) { try { g.dispose(); } catch (e) {} }
@@ -78,16 +105,6 @@ const Character = (() => {
       clear();
 
       meshes = res.meshes.slice();
-      let min = null, max = null;
-      for (const m of meshes) {
-        if (!m.getBoundingInfo || m.getTotalVertices() === 0) continue;
-        m.computeWorldMatrix(true);
-        m.refreshBoundingInfo({ applySkeleton: false });
-        const bb = m.getBoundingInfo().boundingBox;
-        min = min ? BABYLON.Vector3.Minimize(min, bb.minimumWorld) : bb.minimumWorld.clone();
-        max = max ? BABYLON.Vector3.Maximize(max, bb.maximumWorld) : bb.maximumWorld.clone();
-      }
-
       root = new BABYLON.TransformNode("charRoot", scene);
       pivot = new BABYLON.TransformNode("charPivot", scene);
       pivot.parent = root;
@@ -95,12 +112,15 @@ const Character = (() => {
         if (!m.parent) m.parent = pivot;
         m.isPickable = false;
       }
+      flattenMaterials();
 
-      // Échelle sur la hauteur cible, puis pieds posés au sol
-      const h = (min && max) ? (max.y - min.y) : TARGET_HEIGHT;
-      const s = h > 0.01 ? TARGET_HEIGHT / h : 1;
-      pivot.scaling.set(s, s, s);
-      pivot.position.y = -(min ? min.y : 0) * s;
+      // La taille est figée dans le fichier par tools/build_characters.py
+      // (nœud « VoxelCraftRoot » : 1,80 m, pieds à l'origine). Mesurer ici
+      // donnerait des résultats faux sur un modèle à squelette, dont la boîte
+      // englobante ne reflète pas ce qui est réellement affiché.
+      pivot.scaling.set(1, 1, 1);
+      pivot.position.set(0, 0, 0);
+      root.computeWorldMatrix(true);
 
       indexAnimations(res.animationGroups || []);
       ensureShadow();
@@ -108,8 +128,8 @@ const Character = (() => {
       loaded = true;
       currentId = entry.id;
       Save.setCharacter(entry.id);
-      console.log(`Personnage « ${entry.name} » : hauteur ${h.toFixed(2)} -> ` +
-                  `${TARGET_HEIGHT}, animations ${Object.keys(anims).join(", ")}`);
+      console.log(`Personnage « ${entry.name} » : ` +
+                  `animations ${Object.keys(anims).join(", ")}`);
       return true;
     } catch (e) {
       console.info("Personnage indisponible (" + entry.file + ") :", e.message || e);

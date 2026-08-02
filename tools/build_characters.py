@@ -384,6 +384,68 @@ def shrink_texture(js, views):
         print(f"    texture {before / 1048576:.1f} Mo -> {len(views[bv]) / 1048576:.2f} Mo")
 
 
+def bind_pose_bounds(js):
+    """Emprise verticale du modèle au repos, telle qu'elle sera rendue.
+
+    Pour un maillage habillé par un squelette, la transformation du nœud est
+    ignorée au rendu (les matrices d'os la remplacent) : ses positions brutes
+    donnent donc directement la taille finale. Pour un maillage ordinaire, il
+    faut composer la hiérarchie.
+    """
+    skinned = {i for i, n in enumerate(js["nodes"]) if "skin" in n and "mesh" in n}
+    lo, hi = 1e9, -1e9
+
+    def mesh_span(mi):
+        a, b = 1e9, -1e9
+        for pr in js["meshes"][mi]["primitives"]:
+            acc = js["accessors"][pr["attributes"]["POSITION"]]
+            a = min(a, acc["min"][1]); b = max(b, acc["max"][1])
+        return a, b
+
+    for i in skinned:
+        a, b = mesh_span(js["nodes"][i]["mesh"])
+        lo, hi = min(lo, a), max(hi, b)
+    if lo < 1e8:
+        return lo, hi
+
+    parent = build_hierarchy(js)
+
+    for i, n in enumerate(js["nodes"]):
+        if "mesh" not in n:
+            continue
+        a, b = mesh_span(n["mesh"])
+        s, y = 1.0, 0.0
+        k = i
+        while k is not None:
+            nd = js["nodes"][k]
+            sc = nd.get("scale", [1, 1, 1])[1]
+            y = y * sc + nd.get("translation", [0, 0, 0])[1]
+            s *= sc
+            k = parent.get(k)
+        lo, hi = min(lo, y + a * s), max(hi, y + b * s)
+    return (lo, hi) if lo < 1e8 else (0.0, 1.0)
+
+
+def normalize_height(js, target=1.8):
+    """Insère un nœud racine qui met le modèle à la bonne taille et pose ses
+    pieds à l'origine. Mesurer au chargement dans le moteur donne des résultats
+    faux sur un modèle à squelette : on fige donc l'échelle dans le fichier."""
+    lo, hi = bind_pose_bounds(js)
+    h = hi - lo
+    if h <= 1e-4:
+        return 1.0, h
+    k = target / h
+    scene = js["scenes"][js.get("scene", 0)]
+    js["nodes"].append({
+        "name": "VoxelCraftRoot",
+        "scale": [k, k, k],
+        "translation": [0, -lo * k, 0],
+        "children": list(scene["nodes"])
+    })
+    scene["nodes"] = [len(js["nodes"]) - 1]
+    return k, h
+
+
 def build(character_path, anims_path, out_path):
     js, binary = read_glb(character_path)
     ajs, abin = read_glb(anims_path)
@@ -480,6 +542,9 @@ def build(character_path, anims_path, out_path):
     for m in js.get("materials", []):
         if "emissiveFactor" in m:
             m["emissiveFactor"] = [0.35, 0.35, 0.35]
+
+    k, h = normalize_height(js)
+    print(f"    taille {h:.3f} -> 1.800 (x{k:.3f})")
 
     write_glb(out_path, js, bytes(blob))
     return js

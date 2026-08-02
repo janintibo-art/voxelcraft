@@ -30,8 +30,10 @@ const UI = (() => {
       e.stopPropagation();
       if (active) return;
       active = true;
-      el.setPointerCapture?.(e.pointerId);
-      on();
+      on();                       // l'action d'abord : la capture ne doit
+      try {                       // jamais pouvoir l'empêcher
+        el.setPointerCapture?.(e.pointerId);
+      } catch (err) { /* capture indisponible : sans conséquence */ }
     };
     const stop = () => { if (!active) return; active = false; off && off(); };
     el.addEventListener("pointerdown", start);
