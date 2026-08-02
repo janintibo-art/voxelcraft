@@ -248,6 +248,30 @@ const Blocks = (() => {
     return (iconCache[blockId] = c.toDataURL());
   }
 
+  // Couleur moyenne d'un bloc, prélevée dans l'atlas (particules de casse)
+  const avgCache = {};
+  function averageColor(blockId) {
+    if (avgCache[blockId]) return avgCache[blockId];
+    const tile = FACES[blockId] ? FACES[blockId][1] : 0;
+    const src = buildAtlasCanvas();
+    const c = document.createElement("canvas");
+    c.width = c.height = 1;
+    const ctx = c.getContext("2d");
+    const col = tile % ATLAS, row = Math.floor(tile / ATLAS);
+    ctx.drawImage(src, col * OUT, row * OUT, OUT, OUT, 0, 0, 1, 1);
+    const p = ctx.getImageData(0, 0, 1, 1).data;
+    return (avgCache[blockId] = { r: p[0] / 255, g: p[1] / 255, b: p[2] / 255 });
+  }
+
+  // Rectangle UV des 6 faces d'un cube, pour le bloc tenu en main
+  function boxFaceUV(blockId) {
+    const t = FACES[blockId];
+    const side = uvRect(t[1]), top = uvRect(t[0]), bot = uvRect(t[2]);
+    const v4 = r => new BABYLON.Vector4(r.u0, r.v0, r.u1, r.v1);
+    // ordre Babylon : arrière, avant, droite, gauche, dessus, dessous
+    return [v4(side), v4(side), v4(side), v4(side), v4(top), v4(bot)];
+  }
+
   return { B, T, NAMES, FACES, isSolid, isOpaque, isLiquid, dropOf,
-           uvRect, createAtlasTexture, iconFor };
+           uvRect, createAtlasTexture, iconFor, averageColor, boxFaceUV };
 })();

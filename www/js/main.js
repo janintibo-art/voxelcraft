@@ -34,7 +34,7 @@ window.__start = function () {
     skyMat.backFaceCulling = false;
     skyMat.disableLighting = true;
     const dome = BABYLON.MeshBuilder.CreateSphere("sky",
-      { diameter: 300, segments: 16, sideOrientation: BABYLON.Mesh.BACKSIDE }, scene);
+      { diameter: 300, segments: 32, sideOrientation: BABYLON.Mesh.BACKSIDE }, scene);
     dome.material = skyMat;
     dome.infiniteDistance = true;
     dome.applyFog = false;
@@ -109,6 +109,8 @@ window.__start = function () {
   CraftUI.build();
 
   const controls = new Controls(canvas, player);
+  Effects.init(scene, camera, world);
+  controls.onSelect = id => Effects.setHandBlock(id, world.mats.solid);
   controls.select(6); // planches
 
   // Personnage 3D : chargé s'il est fourni, sinon la vue reste subjective
@@ -144,6 +146,8 @@ window.__start = function () {
     if (id === Blocks.B.AIR) return;
     if (world.setBlock(r.hit.x, r.hit.y, r.hit.z, Blocks.B.AIR)) {
       Inventory.add(Blocks.dropOf(id), 1);
+      Effects.blockBurst(r.hit.x, r.hit.y, r.hit.z, id);
+      Effects.swing();
       Character.swing();
       buzz(15);
     }
@@ -157,7 +161,9 @@ window.__start = function () {
     const at = world.getBlock(p.x, p.y, p.z);
     if (at !== Blocks.B.AIR && at !== Blocks.B.WATER) return;
     if (player.overlapsPlayer(p.x, p.y, p.z)) return;
-    if (world.setBlock(p.x, p.y, p.z, id)) { Inventory.take(id, 1); buzz(10); }
+    if (world.setBlock(p.x, p.y, p.z, id)) {
+      Inventory.take(id, 1); Effects.swing(); buzz(10);
+    }
   }
 
   const toast = document.getElementById("toast");
@@ -205,6 +211,7 @@ window.__start = function () {
     } else {
       camera.position.copyFrom(player.eyePos());
     }
+    Effects.update(dt, player, controls.input);
 
     // Bloc visé
     const aim = player.raycast();
@@ -212,6 +219,10 @@ window.__start = function () {
       highlight.setEnabled(true);
       highlight.position.set(aim.hit.x - 0.002, aim.hit.y - 0.002, aim.hit.z - 0.002);
     } else highlight.setEnabled(false);
+
+    // Surface de l'eau : respiration lente de la transparence
+    const t = performance.now() / 1000;
+    world.mats.water.alpha = 0.70 + Math.sin(t * 1.1) * 0.05;
 
     // Nuages : suivent le joueur et dérivent lentement
     if (clouds) {

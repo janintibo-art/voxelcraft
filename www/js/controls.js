@@ -29,6 +29,8 @@ class Controls {
     const bar = document.getElementById("hotbar");
     [...bar.children].forEach((s, j) => s.classList.toggle("selected", j === this.selected));
     bar.children[this.selected].scrollIntoView({ block: "nearest", inline: "center" });
+    if (navigator.vibrate) navigator.vibrate(8);
+    if (this.onSelect) this.onSelect(this.selectedBlock);
   }
 
   _joystick() {
@@ -111,7 +113,10 @@ class Controls {
     hold("btn-jump",  () => this.input.jump = true, () => this.input.jump = false);
     hold("btn-break", () => this.breaking = true,   () => this.breaking = false);
     hold("btn-place", () => this.placing = true,    () => this.placing = false);
-    document.getElementById("btn-craft").addEventListener("click", () => CraftUI.toggle());
+    const craftBtn = document.getElementById("btn-craft");
+    craftBtn.addEventListener("touchstart", e => { e.preventDefault(); CraftUI.toggle(); },
+                              { passive: false });
+    craftBtn.addEventListener("click", e => { if (e.detail !== 0) CraftUI.toggle(); });
   }
 
   _hotbar() {
@@ -121,7 +126,10 @@ class Controls {
       slot.className = "slot" + (i === 0 ? " selected" : "");
       slot.style.backgroundImage = `url(${Blocks.iconFor(b)})`;
       slot.innerHTML = `<span class="qty">0</span>`;
-      slot.addEventListener("pointerdown", () => this.select(i));
+      slot.title = Blocks.NAMES[b];
+      const pick = e => { e.preventDefault(); this.select(i); };
+      slot.addEventListener("touchstart", pick, { passive: false });
+      slot.addEventListener("mousedown", pick);
       bar.appendChild(slot);
     });
     const sync = () => {

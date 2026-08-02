@@ -49,7 +49,7 @@ const CraftUI = (() => {
   function build() {
     panel = document.getElementById("craft");
     list = document.getElementById("craft-list");
-    document.getElementById("craft-close").addEventListener("click", toggle);
+    tap(document.getElementById("craft-close"), toggle);
 
     for (const r of Inventory.RECIPES) {
       const row = document.createElement("div");
@@ -57,11 +57,13 @@ const CraftUI = (() => {
 
       const cost = document.createElement("div");
       cost.className = "recipe-cost";
+      const stocks = [];
       for (const [id, n] of Object.entries(r.cost)) {
         const ing = document.createElement("div");
         ing.className = "ing";
         ing.style.backgroundImage = `url(${Blocks.iconFor(+id)})`;
-        ing.innerHTML = `<span>${n}</span>`;
+        ing.innerHTML = `<span>${n}</span><em class="stock"></em>`;
+        stocks.push([ing.querySelector(".stock"), +id, n]);
         cost.appendChild(ing);
       }
 
@@ -81,14 +83,38 @@ const CraftUI = (() => {
       const btn = document.createElement("button");
       btn.className = "recipe-btn";
       btn.textContent = "Fabriquer";
-      btn.addEventListener("click", () => { Inventory.craft(r); refresh(); });
+      tap(btn, () => {
+        if (!Inventory.canCraft(r)) return;
+        Inventory.craft(r);
+        row.classList.add("crafted");
+        setTimeout(() => row.classList.remove("crafted"), 350);
+        if (navigator.vibrate) navigator.vibrate(18);
+        notify(`+${r.n} ${r.label}`);
+        refresh();
+      });
 
       row.append(cost, arrow, out, label, btn);
-      row._recipe = r; row._btn = btn;
+      row._recipe = r; row._btn = btn; row._stocks = stocks;
       list.appendChild(row);
     }
     refresh();
     Inventory.onChange(refresh);
+  }
+
+  // Un seul point d'entrée pour le toucher : sur mobile, `click` peut être
+  // retardé ou avalé, `touchstart` répond tout de suite.
+  function tap(el, fn) {
+    el.addEventListener("touchstart", e => { e.preventDefault(); fn(); }, { passive: false });
+    el.addEventListener("click", e => { if (e.detail !== 0) fn(); });
+  }
+
+  function notify(msg) {
+    const t = document.getElementById("craft-toast");
+    if (!t) return;
+    t.textContent = msg;
+    t.classList.add("show");
+    clearTimeout(notify._t);
+    notify._t = setTimeout(() => t.classList.remove("show"), 1200);
   }
 
   function refresh() {
@@ -97,6 +123,11 @@ const CraftUI = (() => {
       const ok = Inventory.canCraft(row._recipe);
       row.classList.toggle("disabled", !ok);
       row._btn.disabled = !ok;
+      for (const [el, id, need] of row._stocks) {
+        const have = Inventory.count(id);
+        el.textContent = have + "/" + need;
+        el.classList.toggle("short", have < need);
+      }
     }
   }
 

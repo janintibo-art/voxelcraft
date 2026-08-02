@@ -79,21 +79,31 @@ html, body {
 #hotbar {
   position: fixed; bottom: calc(10px + env(safe-area-inset-bottom));
   left: 50%; transform: translateX(-50%);
-  display: flex; gap: 4px;
-  max-width: 96vw; overflow-x: auto; padding: 3px;
+  display: flex; gap: 3px;
+  max-width: 98vw; overflow-x: auto;
+  padding: 10px 4px 4px;
   background: rgba(20,25,35,.35); border-radius: 6px;
   scrollbar-width: none;
 }
 #hotbar::-webkit-scrollbar { display: none; }
 .slot {
   position: relative; flex: 0 0 auto;
-  width: 44px; height: 44px;
+  width: 40px; height: 40px;
   border: 2px solid rgba(255,255,255,.25);
   border-radius: 4px;
   background-size: cover; background-position: center;
   image-rendering: pixelated;
+  transition: transform .12s;
 }
-.slot.selected { border-color: #ffe14d; box-shadow: 0 0 0 1px #ffe14d inset; }
+/* La sélection est un anneau posé PAR-DESSUS le cadre, sinon l'habillage
+   fourni le recouvre et le choix devient invisible. */
+.slot.selected { transform: translateY(-7px) scale(1.06); }
+.slot.selected::after {
+  content: ""; position: absolute; inset: -4px;
+  border: 3px solid #ffe14d; border-radius: 7px;
+  box-shadow: 0 0 10px rgba(255,225,77,.8);
+  pointer-events: none;
+}
 .slot.empty { opacity: .38; }
 .qty {
   position: absolute; right: 2px; bottom: 0;
@@ -205,4 +215,36 @@ body.has-ui .slot::before {
   image-rendering: pixelated;
   pointer-events: none;
 }
-body.has-ui .slot.selected { border-color: #ffe14d; }
+/* L'anneau de sélection (.slot.selected::after) est en inset -4px, donc
+   toujours visible au-delà du cadre en inset -2px. */
+body.has-ui .slot.selected { border-color: transparent; }
+
+/* --- Retours visuels du panneau de fabrication --- */
+.ing .stock {
+  position: absolute; left: 0; right: 0; bottom: -15px;
+  font-size: 10px; font-style: normal; text-align: center;
+  color: #9fd67a;
+}
+.ing .stock.short { color: #e07a6a; }
+.recipe { position: relative; transition: background .2s, transform .12s; }
+.recipe.crafted {
+  background: rgba(107,166,68,.35);
+  transform: scale(1.02);
+}
+.recipe-btn:active { transform: scale(.94); }
+#craft-list { padding-bottom: 18px; }
+.recipe { padding-bottom: 18px; }
+
+#craft-toast {
+  position: absolute; left: 50%; bottom: 26px;
+  transform: translateX(-50%);
+  background: #6ba644; color: #fff;
+  padding: 9px 18px; border-radius: 20px;
+  font-size: 14px; font-weight: bold;
+  opacity: 0; transition: opacity .2s;
+  pointer-events: none;
+}
+#craft-toast.show { opacity: 1; }
+
+/* Zone tactile confortable pour fermer */
+#craft-close { width: 46px; height: 46px; font-size: 20px; }

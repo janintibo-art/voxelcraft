@@ -8,7 +8,11 @@ Moteur de voxels type Minecraft en Babylon.js, empaqueté en APK Android via Cap
 - Génération procédurale déterministe et seedée : relief (bruit de Perlin en octaves), plages, océans, arbres (`worldgen.js`, `noise.js`).
 - Optimisation du rendu : seules les faces en contact avec l'air/l'eau sont maillées, un maillage construit par frame maximum, brouillard limitant la distance de rendu (`chunk.js`).
 - Physique simple : AABB, gravité, saut, nage, collisions résolues axe par axe (`player.js`).
-- Éclairage : occlusion ambiante par sommet + ombrage par orientation de face, calculés au maillage (aucun coût GPU).
+- Éclairage : occlusion ambiante par sommet, soleil directionnel et lumière du ciel,
+  calculés au maillage (aucun coût à l'affichage). Les faces au soleil tirent vers le
+  chaud, celles à l'ombre vers le bleu.
+- Mouvement : balancement de marche, amorti d'atterrissage, bloc tenu en main qui
+  se balance, éclats projetés à la casse, nuages et surface d'eau animés (`effects.js`).
 - 11 blocs avec textures pixel-art dessinées par code, dont verre et eau translucides (`blocks.js`).
 - Casser/poser par raycast voxel DDA, bloc visé surligné, inventaire et fabrication (`inventory.js`).
 - Sauvegarde : seed, blocs modifiés et position du joueur dans `localStorage`, écriture auto toutes les 3 s (`save.js`).

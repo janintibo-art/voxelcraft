@@ -5,20 +5,45 @@
 //             3 blocs voisins — c'est ce qui donne le relief et les coins sombres.
 const CHUNK = { SIZE: 16, HEIGHT: 64 };
 
-// Luminosité par orientation de face : dessus lumineux, dessous sombre.
-const FACE_LIGHT = { PY: 1.0, NY: 0.52, PX: 0.72, NX: 0.72, PZ: 0.86, NZ: 0.86 };
-// 4 niveaux d'occlusion (0 = coin très fermé, 3 = dégagé)
-const AO_LEVELS = [0.48, 0.66, 0.83, 1.0];
+// --- Éclairage calculé au maillage (aucun coût à l'affichage) --------------
+// Deux sources : la lumière du ciel (diffuse, plus forte vers le haut) et un
+// soleil directionnel qui donne un côté clair et un côté sombre à chaque
+// volume. Les faces au soleil tirent vers le chaud, les faces à l'ombre vers
+// le bleu du ciel : c'est ce décalage de teinte qui crée le relief.
+const SUN_DIR = (() => {
+  const v = [0.58, 0.78, 0.34], n = Math.hypot(v[0], v[1], v[2]);
+  return [v[0] / n, v[1] / n, v[2] / n];
+})();
 
-// Chaque direction : normale n, tangentes u/v, coin d'origine o, luminosité, index de tuile
+function faceTint(n) {
+  const sky = 0.55 + 0.09 * n[1];                                  // lumière du ciel
+  const sun = 0.34 * Math.max(0, n[0] * SUN_DIR[0] + n[1] * SUN_DIR[1] + n[2] * SUN_DIR[2]);
+  return [
+    sky * 0.98 + sun * 1.18,   // rouge : dominant sur les faces au soleil
+    sky * 1.00 + sun * 1.00,
+    sky * 1.10 + sun * 0.72    // bleu : dominant sur les faces à l'ombre
+  ];
+}
+
+// 4 niveaux d'occlusion ambiante (0 = coin fermé, 3 = dégagé)
+const AO_LEVELS = [0.42, 0.62, 0.81, 1.0];
+
+// Chaque direction : normale n, tangentes u/v, coin d'origine o, index de tuile
 const DIRS = [
-  { n: [0, 1, 0],  o: [0, 1, 0], u: [1, 0, 0], v: [0, 0, 1], l: FACE_LIGHT.PY, f: 0 },
-  { n: [0, -1, 0], o: [0, 0, 0], u: [0, 0, 1], v: [1, 0, 0], l: FACE_LIGHT.NY, f: 2 },
-  { n: [1, 0, 0],  o: [1, 0, 0], u: [0, 0, 1], v: [0, 1, 0], l: FACE_LIGHT.PX, f: 1 },
-  { n: [-1, 0, 0], o: [0, 0, 1], u: [0, 0, -1], v: [0, 1, 0], l: FACE_LIGHT.NX, f: 1 },
-  { n: [0, 0, 1],  o: [1, 0, 1], u: [-1, 0, 0], v: [0, 1, 0], l: FACE_LIGHT.PZ, f: 1 },
-  { n: [0, 0, -1], o: [0, 0, 0], u: [1, 0, 0],  v: [0, 1, 0], l: FACE_LIGHT.NZ, f: 1 }
+  { n: [0, 1, 0],  o: [0, 1, 0], u: [1, 0, 0], v: [0, 0, 1], f: 0 },
+  { n: [0, -1, 0], o: [0, 0, 0], u: [0, 0, 1], v: [1, 0, 0], f: 2 },
+  { n: [1, 0, 0],  o: [1, 0, 0], u: [0, 0, 1], v: [0, 1, 0], f: 1 },
+  { n: [-1, 0, 0], o: [0, 0, 1], u: [0, 0, -1], v: [0, 1, 0], f: 1 },
+  { n: [0, 0, 1],  o: [1, 0, 1], u: [-1, 0, 0], v: [0, 1, 0], f: 1 },
+  { n: [0, 0, -1], o: [0, 0, 0], u: [1, 0, 0],  v: [0, 1, 0], f: 1 }
 ];
+
+// Teintes normalisées : la face la plus exposée atteint exactement 1
+(() => {
+  const tints = DIRS.map(d => faceTint(d.n));
+  const peak = Math.max(...tints.map(t => Math.max(...t)));
+  DIRS.forEach((d, i) => { d.t = tints[i].map(v => v / peak); });
+})();
 
 class Chunk {
   constructor(cx, cz) {
@@ -102,7 +127,7 @@ class Chunk {
               const o1 = isOpaque(gb(su[0], su[1], su[2])) ? 1 : 0;
               const o2 = isOpaque(gb(sv[0], sv[1], sv[2])) ? 1 : 0;
               const oc = isOpaque(gb(sc[0], sc[1], sc[2])) ? 1 : 0;
-              light[k] = AO_LEVELS[ao(o1, o2, oc)] * d.l;
+              light[k] = AO_LEVELS[ao(o1, o2, oc)];
             }
 
             // Sommets du quad : (0,0) (1,0) (1,1) (0,1) dans le repère (u,v)
@@ -118,7 +143,7 @@ class Chunk {
               target.pos.push(ox + px, py, oz + pz);
               target.nrm.push(d.n[0], d.n[1], d.n[2]);
               const L = light[k];
-              target.col.push(L, L, L, 1);
+              target.col.push(L * d.t[0], L * d.t[1], L * d.t[2], 1);
             }
 
             const r = uvRect(tiles[d.f]);
