@@ -1,86 +1,164 @@
-* { margin: 0; padding: 0; box-sizing: border-box; }
+* { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 
 html, body {
-  width: 100%; height: 100%;
-  overflow: hidden;
-  background: #5c9dd6;
+  width: 100%; height: 100%; overflow: hidden;
+  background: #87bdf2;
   touch-action: none;
   -webkit-user-select: none; user-select: none;
-  font-family: "Courier New", monospace;
+  font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
 }
 
 #game { width: 100%; height: 100%; display: block; outline: none; }
 
+/* --- Réticule --- */
 #crosshair {
   position: fixed; top: 50%; left: 50%;
-  transform: translate(-50%, -50%);
-  color: rgba(255,255,255,.85);
-  font-size: 26px; font-weight: bold;
-  text-shadow: 0 0 3px rgba(0,0,0,.6);
+  width: 22px; height: 22px; margin: -11px 0 0 -11px;
+  pointer-events: none;
+}
+#crosshair::before, #crosshair::after {
+  content: ""; position: absolute; background: rgba(255,255,255,.9);
+  box-shadow: 0 0 2px rgba(0,0,0,.7);
+}
+#crosshair::before { left: 10px; top: 0; width: 2px; height: 22px; }
+#crosshair::after  { top: 10px; left: 0; height: 2px; width: 22px; }
+
+#info {
+  position: fixed; top: calc(8px + env(safe-area-inset-top)); left: 10px;
+  color: rgba(255,255,255,.85); font-size: 11px; letter-spacing: .5px;
+  text-shadow: 1px 1px 2px rgba(0,0,0,.8);
   pointer-events: none;
 }
 
-/* Joystick virtuel (gauche) */
+#toast {
+  position: fixed; top: 46%; left: 50%; transform: translateX(-50%);
+  background: rgba(0,0,0,.6); color: #fff;
+  padding: 6px 14px; border-radius: 4px; font-size: 13px;
+  opacity: 0; transition: opacity .25s; pointer-events: none;
+}
+
+/* --- Joystick --- */
 #joystick {
-  position: fixed; left: 24px; bottom: 90px;
-  width: 120px; height: 120px;
-  border: 2px solid rgba(255,255,255,.35);
+  position: fixed; left: 22px; bottom: calc(96px + env(safe-area-inset-bottom));
+  width: 118px; height: 118px;
+  border: 2px solid rgba(255,255,255,.3);
   border-radius: 50%;
-  background: rgba(0,0,0,.15);
+  background: rgba(20,25,35,.22);
+  backdrop-filter: blur(2px);
 }
 #stick {
   position: absolute; left: 50%; top: 50%;
-  width: 52px; height: 52px;
-  transform: translate(-50%, -50%);
+  width: 50px; height: 50px; transform: translate(-50%, -50%);
   border-radius: 50%;
-  background: rgba(255,255,255,.45);
+  background: rgba(255,255,255,.5);
+  box-shadow: 0 2px 6px rgba(0,0,0,.35);
 }
 
-/* Boutons d'action (droite) */
+/* --- Boutons d'action --- */
 #buttons {
-  position: fixed; right: 20px; bottom: 90px;
-  display: flex; flex-direction: column; gap: 12px;
+  position: fixed; right: 18px; bottom: calc(90px + env(safe-area-inset-bottom));
+  display: grid; grid-template-columns: 62px 62px; gap: 10px;
+  justify-items: center;
 }
 #buttons button {
-  width: 64px; height: 64px;
-  border: 2px solid rgba(255,255,255,.4);
+  width: 62px; height: 62px;
+  border: 2px solid rgba(255,255,255,.35);
   border-radius: 50%;
-  background: rgba(0,0,0,.25);
-  color: #fff; font-size: 26px;
+  background: rgba(20,25,35,.32);
+  color: #fff; font-size: 24px; line-height: 1;
+  backdrop-filter: blur(2px);
   touch-action: none;
 }
-#buttons button:active { background: rgba(255,255,255,.35); }
+#buttons button:active { background: rgba(255,255,255,.4); transform: scale(.94); }
+#btn-jump { grid-column: 2; }
+#btn-craft { grid-column: 1; }
+#btn-break { grid-column: 1; }
+#btn-place { grid-column: 2; }
 
-/* Hotbar (bas centre) */
+/* --- Hotbar --- */
 #hotbar {
-  position: fixed; bottom: 12px; left: 50%;
-  transform: translateX(-50%);
-  display: flex; gap: 6px;
+  position: fixed; bottom: calc(10px + env(safe-area-inset-bottom));
+  left: 50%; transform: translateX(-50%);
+  display: flex; gap: 4px;
+  max-width: 96vw; overflow-x: auto; padding: 3px;
+  background: rgba(20,25,35,.35); border-radius: 6px;
+  scrollbar-width: none;
 }
+#hotbar::-webkit-scrollbar { display: none; }
 .slot {
-  width: 48px; height: 48px;
-  border: 2px solid rgba(255,255,255,.35);
-  border-radius: 6px;
-  background-size: cover;
+  position: relative; flex: 0 0 auto;
+  width: 44px; height: 44px;
+  border: 2px solid rgba(255,255,255,.25);
+  border-radius: 4px;
+  background-size: cover; background-position: center;
   image-rendering: pixelated;
 }
-.slot.selected { border-color: #ffe14d; box-shadow: 0 0 8px #ffe14d; }
-
-#info {
-  position: fixed; top: 8px; left: 8px;
-  color: rgba(255,255,255,.8); font-size: 12px;
-  text-shadow: 1px 1px 2px #000;
-  pointer-events: none; white-space: pre;
+.slot.selected { border-color: #ffe14d; box-shadow: 0 0 0 1px #ffe14d inset; }
+.slot.empty { opacity: .38; }
+.qty {
+  position: absolute; right: 2px; bottom: 0;
+  font-size: 11px; color: #fff; font-weight: bold;
+  text-shadow: 1px 1px 0 #000, -1px 1px 0 #000;
 }
 
-#loading {
-  position: fixed; inset: 0;
-  background: #23150c;
-  color: #e8d9b0;
+/* --- Panneau de fabrication --- */
+#craft {
+  position: fixed; inset: 0; z-index: 50;
+  background: rgba(14,18,26,.9);
   display: flex; flex-direction: column;
-  align-items: center; justify-content: center; gap: 10px;
-  z-index: 100;
+  padding: calc(14px + env(safe-area-inset-top)) 14px 14px;
+  color: #e9e4d8;
 }
-.loading-title { font-size: 34px; letter-spacing: 4px; font-weight: bold; }
-.loading-sub { font-size: 14px; opacity: .7; animation: blink 1.2s infinite; }
-@keyframes blink { 50% { opacity: .25; } }
+#craft.hidden { display: none; }
+.craft-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; }
+.craft-head h2 { font-size: 17px; letter-spacing: 3px; font-weight: 600; }
+#craft-close {
+  width: 38px; height: 38px; border: none; border-radius: 6px;
+  background: rgba(255,255,255,.12); color: #fff; font-size: 17px;
+}
+#craft-list { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; }
+
+.recipe {
+  display: grid;
+  grid-template-columns: auto 16px 44px 1fr auto;
+  align-items: center; gap: 8px;
+  background: rgba(255,255,255,.06);
+  border: 1px solid rgba(255,255,255,.08);
+  border-radius: 8px; padding: 8px 10px;
+}
+.recipe.disabled { opacity: .38; }
+.recipe-cost { display: flex; gap: 5px; }
+.ing {
+  position: relative; width: 40px; height: 40px;
+  background-size: cover; image-rendering: pixelated;
+  border-radius: 4px; border: 1px solid rgba(255,255,255,.18);
+}
+.ing span {
+  position: absolute; right: 1px; bottom: -1px;
+  font-size: 11px; font-weight: bold; color: #fff;
+  text-shadow: 1px 1px 0 #000, -1px 1px 0 #000;
+}
+.recipe-arrow { text-align: center; opacity: .55; }
+.recipe-label { font-size: 13px; }
+.recipe-btn {
+  border: none; border-radius: 6px; padding: 9px 12px;
+  background: #6ba644; color: #fff; font-size: 12px; font-weight: bold;
+}
+.recipe-btn:disabled { background: rgba(255,255,255,.14); color: rgba(255,255,255,.5); }
+
+/* --- Chargement --- */
+#loading {
+  position: fixed; inset: 0; z-index: 100;
+  background: linear-gradient(180deg, #1b2430, #0e1219);
+  color: #e9e4d8;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px;
+}
+.loading-title { font-size: 26px; letter-spacing: 8px; font-weight: 700; }
+.loading-sub { font-size: 12px; opacity: .55; letter-spacing: 2px; }
+.loading-track {
+  width: 190px; height: 5px; border-radius: 3px;
+  background: rgba(255,255,255,.12); overflow: hidden;
+}
+#loading-bar { height: 100%; width: 4%; background: #6ba644; transition: width .2s; }
+
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }

@@ -3,40 +3,48 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#87bdf2">
   <title>VoxelCraft</title>
   <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
   <canvas id="game"></canvas>
 
-  <!-- HUD -->
-  <div id="crosshair">+</div>
+  <div id="crosshair"></div>
+  <div id="info"></div>
+  <div id="toast"></div>
 
-  <div id="joystick">
-    <div id="stick"></div>
-  </div>
+  <div id="joystick"><div id="stick"></div></div>
 
   <div id="buttons">
-    <button id="btn-jump">⬆</button>
-    <button id="btn-break">⛏</button>
-    <button id="btn-place">🧱</button>
+    <button id="btn-craft" aria-label="Fabriquer">⚒</button>
+    <button id="btn-jump" aria-label="Sauter">▲</button>
+    <button id="btn-break" aria-label="Casser">⛏</button>
+    <button id="btn-place" aria-label="Poser">▣</button>
   </div>
 
   <div id="hotbar"></div>
 
-  <div id="info"></div>
-
-  <div id="loading">
-    <div class="loading-title">VoxelCraft</div>
-    <div class="loading-sub">Génération du monde…</div>
+  <div id="craft" class="hidden">
+    <div class="craft-head">
+      <h2>Fabrication</h2>
+      <button id="craft-close" aria-label="Fermer">✕</button>
+    </div>
+    <div id="craft-list"></div>
   </div>
 
-  <!-- Babylon.js : fichier local (embarqué par la CI), sinon CDN en secours -->
+  <div id="loading">
+    <div class="loading-title">VOXELCRAFT</div>
+    <div class="loading-sub">Génération du monde</div>
+    <div class="loading-track"><div id="loading-bar"></div></div>
+  </div>
+
   <script src="js/lib/babylon.js"
-          onerror="var s=document.createElement('script');s.src='https://cdn.babylonjs.com/babylon.js';s.onload=window.__start;document.head.appendChild(s);"></script>
+          onerror="var s=document.createElement('script');s.src='https://cdn.babylonjs.com/babylon.js';s.onload=function(){window.__start&&window.__start()};document.head.appendChild(s);"></script>
   <script src="js/noise.js"></script>
   <script src="js/blocks.js"></script>
   <script src="js/save.js"></script>
+  <script src="js/inventory.js"></script>
   <script src="js/worldgen.js"></script>
   <script src="js/chunk.js"></script>
   <script src="js/world.js"></script>

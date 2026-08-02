@@ -1,8 +1,8 @@
-// Sauvegarde : seuls les blocs MODIFIÉS sont stockés (le reste est régénérable
-// par la fonction de génération, qui est déterministe). Écriture différée.
+// Sauvegarde : seuls les blocs MODIFIÉS sont stockés (le terrain est
+// régénérable, la génération étant déterministe). Écriture différée.
 const Save = (() => {
-  const KEY = "voxelcraft_world_v1";
-  let data = { seed: null, edits: {}, player: null };
+  const KEY = "voxelcraft_world_v2";
+  let data = { seed: null, edits: {}, player: null, inv: null };
   let dirty = false;
 
   function load() {
@@ -20,29 +20,29 @@ const Save = (() => {
     catch (e) { console.warn("Échec sauvegarde", e); }
   }
 
-  // Édition d'un bloc : clé de chunk "cx,cz", index local -> id de bloc
   function setEdit(chunkKey, index, blockId) {
     if (!data.edits[chunkKey]) data.edits[chunkKey] = {};
     data.edits[chunkKey][index] = blockId;
     dirty = true;
   }
-
-  function getEdits(chunkKey) { return data.edits[chunkKey] || null; }
+  const getEdits = chunkKey => data.edits[chunkKey] || null;
 
   function setPlayer(pos, yaw, pitch) {
     data.player = { x: pos.x, y: pos.y, z: pos.z, yaw, pitch };
     dirty = true;
   }
-
+  function setInventory(items) { data.inv = items; dirty = true; }
   function setSeed(seed) { data.seed = seed; dirty = true; }
 
   function reset() {
-    data = { seed: null, edits: {}, player: null };
+    data = { seed: null, edits: {}, player: null, inv: null };
     localStorage.removeItem(KEY);
   }
 
-  setInterval(flush, 3000);                 // sauvegarde auto toutes les 3 s
+  setInterval(flush, 3000);
   window.addEventListener("pagehide", flush);
+  document.addEventListener("visibilitychange", () => { if (document.hidden) flush(); });
 
-  return { load, flush, setEdit, getEdits, setPlayer, setSeed, reset, get data() { return data; } };
+  return { load, flush, setEdit, getEdits, setPlayer, setInventory, setSeed, reset,
+           get data() { return data; } };
 })();

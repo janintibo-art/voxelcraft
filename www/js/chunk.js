@@ -1,15 +1,31 @@
-// Un chunk = colonne de 16 x 64 x 16 blocs.
-// OPTIMISATION CLÉ : on ne génère que les faces en contact avec de l'air/eau.
-// Un chunk plein de pierre = 0 triangle. Résultat : ~95 % de faces en moins.
+// Un chunk = 16 x 64 x 16 blocs.
+// Rendu : (1) seules les faces au contact de l'air/eau/verre sont maillées,
+//         (2) chaque face reçoit une luminosité selon son orientation,
+//         (3) chaque sommet reçoit une occlusion ambiante (AO) calculée sur ses
+//             3 blocs voisins — c'est ce qui donne le relief et les coins sombres.
 const CHUNK = { SIZE: 16, HEIGHT: 64 };
+
+// Luminosité par orientation de face : dessus lumineux, dessous sombre.
+const FACE_LIGHT = { PY: 1.0, NY: 0.52, PX: 0.72, NX: 0.72, PZ: 0.86, NZ: 0.86 };
+// 4 niveaux d'occlusion (0 = coin très fermé, 3 = dégagé)
+const AO_LEVELS = [0.48, 0.66, 0.83, 1.0];
+
+// Chaque direction : normale n, tangentes u/v, coin d'origine o, luminosité, index de tuile
+const DIRS = [
+  { n: [0, 1, 0],  o: [0, 1, 0], u: [1, 0, 0], v: [0, 0, 1], l: FACE_LIGHT.PY, f: 0 },
+  { n: [0, -1, 0], o: [0, 0, 0], u: [0, 0, 1], v: [1, 0, 0], l: FACE_LIGHT.NY, f: 2 },
+  { n: [1, 0, 0],  o: [1, 0, 0], u: [0, 0, 1], v: [0, 1, 0], l: FACE_LIGHT.PX, f: 1 },
+  { n: [-1, 0, 0], o: [0, 0, 1], u: [0, 0, -1], v: [0, 1, 0], l: FACE_LIGHT.NX, f: 1 },
+  { n: [0, 0, 1],  o: [1, 0, 1], u: [-1, 0, 0], v: [0, 1, 0], l: FACE_LIGHT.PZ, f: 1 },
+  { n: [0, 0, -1], o: [0, 0, 0], u: [1, 0, 0],  v: [0, 1, 0], l: FACE_LIGHT.NZ, f: 1 }
+];
 
 class Chunk {
   constructor(cx, cz) {
     this.cx = cx; this.cz = cz;
     this.key = cx + "," + cz;
     this.blocks = new Uint8Array(CHUNK.SIZE * CHUNK.SIZE * CHUNK.HEIGHT);
-    this.solidMesh = null;
-    this.waterMesh = null;
+    this.meshes = [];
     this.built = false;
   }
 
@@ -19,11 +35,8 @@ class Chunk {
     if (y < 0 || y >= CHUNK.HEIGHT) return Blocks.B.AIR;
     return this.blocks[Chunk.index(x, y, z)];
   }
-
   set(x, y, z, id) { this.blocks[Chunk.index(x, y, z)] = id; }
 
-  // Remplit le chunk depuis la génération procédurale, puis applique
-  // les blocs modifiés par le joueur (sauvegarde).
   generate() {
     const ox = this.cx * CHUNK.SIZE, oz = this.cz * CHUNK.SIZE;
     for (let y = 0; y < CHUNK.HEIGHT; y++)
@@ -36,40 +49,27 @@ class Chunk {
   }
 
   dispose() {
-    if (this.solidMesh) { this.solidMesh.dispose(); this.solidMesh = null; }
-    if (this.waterMesh) { this.waterMesh.dispose(); this.waterMesh = null; }
+    for (const m of this.meshes) m.dispose();
+    this.meshes.length = 0;
     this.built = false;
   }
 
-  // (Re)construit les maillages. `world.getBlock` permet de tester les blocs
-  // des chunks voisins pour les faces en bordure.
-  buildMesh(scene, world, solidMat, waterMat) {
+  buildMesh(scene, world, mats) {
     this.dispose();
     const { B, FACES, isOpaque, uvRect } = Blocks;
     const ox = this.cx * CHUNK.SIZE, oz = this.cz * CHUNK.SIZE;
 
-    // 6 directions : [dx,dy,dz, 4 coins du quad, indice de face (0=dessus,1=côté,2=dessous)]
-    const DIRS = [
-      { d: [0, 1, 0],  f: 0, c: [[0,1,0],[0,1,1],[1,1,1],[1,1,0]] },  // +Y
-      { d: [0, -1, 0], f: 2, c: [[0,0,0],[1,0,0],[1,0,1],[0,0,1]] },  // -Y
-      { d: [1, 0, 0],  f: 1, c: [[1,0,0],[1,1,0],[1,1,1],[1,0,1]] },  // +X
-      { d: [-1, 0, 0], f: 1, c: [[0,0,1],[0,1,1],[0,1,0],[0,0,0]] },  // -X
-      { d: [0, 0, 1],  f: 1, c: [[1,0,1],[1,1,1],[0,1,1],[0,0,1]] },  // +Z
-      { d: [0, 0, -1], f: 1, c: [[0,0,0],[0,1,0],[1,1,0],[1,0,0]] }   // -Z
-    ];
-
-    const sPos = [], sIdx = [], sUV = [], sNrm = [];
-    const wPos = [], wIdx = [], wUV = [], wNrm = [];
-
-    const pushFace = (pos, idx, uv, nrm, x, y, z, dir, tile) => {
-      const base = pos.length / 3;
-      for (const c of dir.c) pos.push(ox + x + c[0], y + c[1], oz + z + c[2]);
-      const n = dir.d;
-      for (let i = 0; i < 4; i++) nrm.push(n[0], n[1], n[2]);
-      const r = uvRect(tile);
-      uv.push(r.u0, r.v0, r.u0, r.v1, r.u1, r.v1, r.u1, r.v0);
-      idx.push(base, base + 1, base + 2, base, base + 2, base + 3);
+    // Lecture d'un bloc en coordonnées locales, avec repli sur le monde
+    const gb = (x, y, z) => {
+      if (x >= 0 && x < CHUNK.SIZE && z >= 0 && z < CHUNK.SIZE)
+        return this.get(x, y, z);
+      return world.getBlock(ox + x, y, oz + z);
     };
+
+    const buf = () => ({ pos: [], idx: [], uv: [], nrm: [], col: [] });
+    const solid = buf(), water = buf(), glass = buf();
+
+    const ao = (s1, s2, c) => (s1 && s2) ? 0 : 3 - (s1 + s2 + c);
 
     for (let y = 0; y < CHUNK.HEIGHT; y++) {
       for (let z = 0; z < CHUNK.SIZE; z++) {
@@ -77,41 +77,81 @@ class Chunk {
           const id = this.blocks[Chunk.index(x, y, z)];
           if (id === B.AIR) continue;
 
-          for (const dir of DIRS) {
-            const nx = x + dir.d[0], ny = y + dir.d[1], nz = z + dir.d[2];
-            let n;
-            if (nx < 0 || nx >= CHUNK.SIZE || nz < 0 || nz >= CHUNK.SIZE)
-              n = world.getBlock(ox + nx, ny, oz + nz);   // chunk voisin
-            else
-              n = this.get(nx, ny, nz);
+          const target = id === B.WATER ? water : id === B.GLASS ? glass : solid;
+          const tiles = FACES[id];
 
-            if (id === B.WATER) {
-              if (n !== B.AIR) continue;                   // eau : face seulement contre l'air
-              pushFace(wPos, wIdx, wUV, wNrm, x, y, z, dir, FACES[id][dir.f]);
-            } else {
-              if (isOpaque(n)) continue;                   // face cachée -> pas dessinée
-              pushFace(sPos, sIdx, sUV, sNrm, x, y, z, dir, FACES[id][dir.f]);
+          for (const d of DIRS) {
+            const nx = x + d.n[0], ny = y + d.n[1], nz = z + d.n[2];
+            const nb = gb(nx, ny, nz);
+
+            // Face visible ?
+            if (id === B.WATER) { if (nb !== B.AIR) continue; }
+            else if (id === B.GLASS) { if (isOpaque(nb) || nb === B.GLASS) continue; }
+            else if (isOpaque(nb)) continue;
+
+            // --- Occlusion ambiante : 4 sommets, 3 voisins chacun
+            const light = new Array(4);
+            for (let k = 0; k < 4; k++) {
+              const i = k === 1 || k === 2 ? 1 : -1;   // signe le long de u
+              const j = k >= 2 ? 1 : -1;               // signe le long de v
+              const su = [nx + d.u[0] * i, ny + d.u[1] * i, nz + d.u[2] * i];
+              const sv = [nx + d.v[0] * j, ny + d.v[1] * j, nz + d.v[2] * j];
+              const sc = [nx + d.u[0] * i + d.v[0] * j,
+                          ny + d.u[1] * i + d.v[1] * j,
+                          nz + d.u[2] * i + d.v[2] * j];
+              const o1 = isOpaque(gb(su[0], su[1], su[2])) ? 1 : 0;
+              const o2 = isOpaque(gb(sv[0], sv[1], sv[2])) ? 1 : 0;
+              const oc = isOpaque(gb(sc[0], sc[1], sc[2])) ? 1 : 0;
+              light[k] = AO_LEVELS[ao(o1, o2, oc)] * d.l;
             }
+
+            // Sommets du quad : (0,0) (1,0) (1,1) (0,1) dans le repère (u,v)
+            const base = target.pos.length / 3;
+            const top = (id === B.WATER && d.n[1] === 1) ? 0.88 : 1; // surface d'eau abaissée
+            for (let k = 0; k < 4; k++) {
+              const i = k === 1 || k === 2 ? 1 : 0;
+              const j = k >= 2 ? 1 : 0;
+              const px = x + d.o[0] + d.u[0] * i + d.v[0] * j;
+              let   py = y + d.o[1] + d.u[1] * i + d.v[1] * j;
+              const pz = z + d.o[2] + d.u[2] * i + d.v[2] * j;
+              if (id === B.WATER && py === y + 1) py = y + top;
+              target.pos.push(ox + px, py, oz + pz);
+              target.nrm.push(d.n[0], d.n[1], d.n[2]);
+              const L = light[k];
+              target.col.push(L, L, L, 1);
+            }
+
+            const r = uvRect(tiles[d.f]);
+            target.uv.push(r.u0, r.v0, r.u1, r.v0, r.u1, r.v1, r.u0, r.v1);
+
+            // Découpe du quad selon la diagonale la moins contrastée (anti-artefact AO)
+            if (light[0] + light[2] > light[1] + light[3])
+              target.idx.push(base, base + 1, base + 2, base, base + 2, base + 3);
+            else
+              target.idx.push(base + 1, base + 2, base + 3, base + 1, base + 3, base);
           }
         }
       }
     }
 
-    const makeMesh = (name, pos, idx, uv, nrm, mat) => {
-      if (idx.length === 0) return null;
+    const make = (name, b, mat, alphaIndex) => {
+      if (b.idx.length === 0) return;
       const mesh = new BABYLON.Mesh(name, scene);
       const vd = new BABYLON.VertexData();
-      vd.positions = pos; vd.indices = idx; vd.uvs = uv; vd.normals = nrm;
+      vd.positions = b.pos; vd.indices = b.idx; vd.uvs = b.uv;
+      vd.normals = b.nrm; vd.colors = b.col;
       vd.applyToMesh(mesh);
       mesh.material = mat;
-      mesh.freezeWorldMatrix();
-      mesh.doNotSyncBoundingInfo = false;
+      mesh.useVertexColors = true;
       mesh.isPickable = false;
-      return mesh;
+      mesh.alphaIndex = alphaIndex;
+      mesh.freezeWorldMatrix();
+      this.meshes.push(mesh);
     };
 
-    this.solidMesh = makeMesh("chunk_" + this.key, sPos, sIdx, sUV, sNrm, solidMat);
-    this.waterMesh = makeMesh("water_" + this.key, wPos, wIdx, wUV, wNrm, waterMat);
+    make("c_" + this.key, solid, mats.solid, 0);
+    make("g_" + this.key, glass, mats.glass, 1);
+    make("w_" + this.key, water, mats.water, 2);
     this.built = true;
   }
 }

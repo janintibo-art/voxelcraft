@@ -8,13 +8,21 @@ Moteur de voxels type Minecraft en Babylon.js, empaqueté en APK Android via Cap
 - Génération procédurale déterministe et seedée : relief (bruit de Perlin en octaves), plages, océans, arbres (`worldgen.js`, `noise.js`).
 - Optimisation du rendu : seules les faces en contact avec l'air/l'eau sont maillées, un maillage construit par frame maximum, brouillard limitant la distance de rendu (`chunk.js`).
 - Physique simple : AABB, gravité, saut, nage, collisions résolues axe par axe (`player.js`).
-- Casser/poser des blocs par raycast voxel DDA, hotbar de 7 blocs (`controls.js`, `main.js`).
+- Éclairage : occlusion ambiante par sommet + ombrage par orientation de face, calculés au maillage (aucun coût GPU).
+- 11 blocs avec textures pixel-art dessinées par code, dont verre et eau translucides (`blocks.js`).
+- Casser/poser par raycast voxel DDA, bloc visé surligné, inventaire et fabrication (`inventory.js`).
 - Sauvegarde : seed, blocs modifiés et position du joueur dans `localStorage`, écriture auto toutes les 3 s (`save.js`).
 
 ## Contrôles
 
-Mobile : joystick à gauche, glisser à droite pour regarder, boutons ⬆ (saut), ⛏ (casser), 🧱 (poser), hotbar en bas.
-Desktop : ZQSD/WASD + souris (clic pour capturer), clic gauche casse, clic droit pose, touches 1–7 pour la hotbar.
+Mobile : joystick à gauche, glisser à droite pour regarder, boutons ▲ (saut), ⛏ (casser), ▣ (poser), ⚒ (fabriquer). Maintenir ⛏ ou ▣ répète l'action.
+Desktop : ZQSD/WASD, souris (clic pour capturer), clic gauche casse, clic droit pose, molette ou 1–0 pour la hotbar, E pour la fabrication.
+
+## Fabrication
+
+1 Bois → 4 Planches · 2 Sable → 1 Verre · 4 Terre → 1 Brique · 4 Pierre taillée → 1 Pierre lisse · 1 Pierre → 4 Pierre taillée · 4 Planches → 1 Rondin
+
+Casser un bloc l'ajoute à l'inventaire (la pierre donne de la pierre taillée, l'herbe donne de la terre). Poser le consomme.
 
 ## Obtenir l'APK
 

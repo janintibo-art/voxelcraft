@@ -15,10 +15,26 @@ class Player {
     this.GRAVITY = -23;
   }
 
-  // Place le joueur au-dessus du sol au spawn
+  // Cherche un point d'apparition sûr : sol solide, deux blocs d'air au-dessus,
+  // hors de l'eau et hors des arbres. Balaye en spirale autour du centre.
   spawn() {
-    const h = WorldGen.heightAt(Math.floor(this.pos.x), Math.floor(this.pos.z));
-    this.pos.y = Math.max(h + 2, WorldGen.SEA + 2);
+    for (let r = 0; r < 24; r++) {
+      for (let dx = -r; dx <= r; dx++) {
+        for (let dz = -r; dz <= r; dz++) {
+          if (Math.max(Math.abs(dx), Math.abs(dz)) !== r) continue;
+          const bx = dx, bz = dz;
+          const h = WorldGen.heightAt(bx, bz);
+          if (h <= WorldGen.SEA) continue;                 // pas dans l'eau
+          const px = bx + 0.5, pz = bz + 0.5, py = h + 1;
+          if (!this.collides(px, py, pz)) {
+            this.pos.set(px, py, pz);
+            this.vel.set(0, 0, 0);
+            return;
+          }
+        }
+      }
+    }
+    this.pos.set(0.5, WorldGen.MAX_H - 2, 0.5);
   }
 
   eyePos() { return new BABYLON.Vector3(this.pos.x, this.pos.y + this.EYE, this.pos.z); }

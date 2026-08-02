@@ -1,30 +1,37 @@
-// Contrôles hybrides :
-// - Mobile : joystick virtuel (gauche) + glisser pour regarder (droite)
-//   + boutons saut / casser / poser + hotbar.
-// - Desktop : ZQSD/WASD + souris (pointer lock) + clic gauche/droit.
+// Contrôles : joystick + regard tactile + boutons (mobile),
+// ZQSD/WASD + souris (desktop).
 class Controls {
   constructor(canvas, player) {
     this.player = player;
     this.input = { moveX: 0, moveY: 0, jump: false };
-    this.onBreak = null;   // callbacks branchés par main.js
+    this.breaking = false;   // maintien du bouton casser
+    this.placing = false;
+    this.onBreak = null;
     this.onPlace = null;
     this.selected = 0;
 
     this.hotbarBlocks = [
-      Blocks.B.GRASS, Blocks.B.DIRT, Blocks.B.STONE, Blocks.B.SAND,
-      Blocks.B.WOOD, Blocks.B.PLANK, Blocks.B.LEAVES
+      Blocks.B.GRASS, Blocks.B.DIRT, Blocks.B.STONE, Blocks.B.COBBLE, Blocks.B.SAND,
+      Blocks.B.WOOD, Blocks.B.PLANK, Blocks.B.LEAVES, Blocks.B.BRICK, Blocks.B.GLASS
     ];
 
-    this._setupJoystick();
-    this._setupLook(canvas);
-    this._setupButtons();
-    this._setupHotbar();
-    this._setupKeyboard(canvas);
+    this._joystick();
+    this._look(canvas);
+    this._buttons();
+    this._hotbar();
+    this._keyboard(canvas);
   }
 
   get selectedBlock() { return this.hotbarBlocks[this.selected]; }
 
-  _setupJoystick() {
+  select(i) {
+    this.selected = Math.max(0, Math.min(this.hotbarBlocks.length - 1, i));
+    const bar = document.getElementById("hotbar");
+    [...bar.children].forEach((s, j) => s.classList.toggle("selected", j === this.selected));
+    bar.children[this.selected].scrollIntoView({ block: "nearest", inline: "center" });
+  }
+
+  _joystick() {
     const joy = document.getElementById("joystick");
     const stick = document.getElementById("stick");
     const R = 45;
@@ -56,21 +63,22 @@ class Controls {
         if (t.identifier !== id) continue;
         id = null;
         stick.style.transform = "translate(-50%, -50%)";
-        this.input.moveX = 0; this.input.moveY = 0;
+        this.input.moveX = this.input.moveY = 0;
       }
     };
     joy.addEventListener("touchend", end);
     joy.addEventListener("touchcancel", end);
   }
 
-  _setupLook(canvas) {
+  _look(canvas) {
     let id = null, lx = 0, ly = 0;
-    const SENS = 0.0045;
+    const SENS = 0.005;
 
     canvas.addEventListener("touchstart", e => {
       for (const t of e.changedTouches) {
         if (id !== null) continue;
-        if (t.clientX < window.innerWidth * 0.35) continue; // zone joystick
+        if (t.clientX < window.innerWidth * 0.38 &&
+            t.clientY > window.innerHeight * 0.55) continue;  // zone joystick
         id = t.identifier; lx = t.clientX; ly = t.clientY;
       }
     }, { passive: true });
@@ -90,56 +98,67 @@ class Controls {
     canvas.addEventListener("touchcancel", end);
   }
 
-  _setupButtons() {
+  _buttons() {
     const hold = (elId, on, off) => {
       const el = document.getElementById(elId);
       el.addEventListener("touchstart", e => { e.preventDefault(); on(); }, { passive: false });
       el.addEventListener("touchend", e => { e.preventDefault(); off && off(); }, { passive: false });
+      el.addEventListener("touchcancel", () => off && off());
       el.addEventListener("mousedown", on);
       el.addEventListener("mouseup", () => off && off());
+      el.addEventListener("mouseleave", () => off && off());
     };
-    hold("btn-jump", () => this.input.jump = true, () => this.input.jump = false);
-    hold("btn-break", () => this.onBreak && this.onBreak());
-    hold("btn-place", () => this.onPlace && this.onPlace());
+    hold("btn-jump",  () => this.input.jump = true, () => this.input.jump = false);
+    hold("btn-break", () => this.breaking = true,   () => this.breaking = false);
+    hold("btn-place", () => this.placing = true,    () => this.placing = false);
+    document.getElementById("btn-craft").addEventListener("click", () => CraftUI.toggle());
   }
 
-  _setupHotbar() {
+  _hotbar() {
     const bar = document.getElementById("hotbar");
     this.hotbarBlocks.forEach((b, i) => {
       const slot = document.createElement("div");
       slot.className = "slot" + (i === 0 ? " selected" : "");
-      slot.style.backgroundImage = `url(${Blocks.tileDataURL(Blocks.FACES[b][1])})`;
-      slot.addEventListener("pointerdown", () => {
-        this.selected = i;
-        bar.querySelectorAll(".slot").forEach((s, j) =>
-          s.classList.toggle("selected", j === i));
-      });
+      slot.style.backgroundImage = `url(${Blocks.iconFor(b)})`;
+      slot.innerHTML = `<span class="qty">0</span>`;
+      slot.addEventListener("pointerdown", () => this.select(i));
       bar.appendChild(slot);
     });
+    const sync = () => {
+      [...bar.children].forEach((s, i) => {
+        const n = Inventory.count(this.hotbarBlocks[i]);
+        s.querySelector(".qty").textContent = n;
+        s.classList.toggle("empty", n === 0);
+      });
+    };
+    Inventory.onChange(sync);
+    sync();
   }
 
-  _setupKeyboard(canvas) {
+  _keyboard(canvas) {
     const keys = {};
+    const sync = () => {
+      this.input.moveY = ((keys.KeyW || keys.KeyZ) ? 1 : 0) - (keys.KeyS ? 1 : 0);
+      this.input.moveX = (keys.KeyD ? 1 : 0) - ((keys.KeyA || keys.KeyQ) ? 1 : 0);
+    };
     window.addEventListener("keydown", e => {
       keys[e.code] = true;
       if (e.code === "Space") this.input.jump = true;
+      if (e.code === "KeyE") CraftUI.toggle();
       const n = parseInt(e.key);
-      if (n >= 1 && n <= this.hotbarBlocks.length) {
-        this.selected = n - 1;
-        document.querySelectorAll(".slot").forEach((s, j) =>
-          s.classList.toggle("selected", j === n - 1));
-      }
-      this._syncKeys(keys);
+      if (n >= 1 && n <= 9) this.select(n - 1);
+      if (e.key === "0") this.select(9);
+      sync();
     });
     window.addEventListener("keyup", e => {
       keys[e.code] = false;
       if (e.code === "Space") this.input.jump = false;
-      this._syncKeys(keys);
+      sync();
     });
 
-    // Souris (desktop) : pointer lock + clics
     canvas.addEventListener("click", () => {
-      if (matchMedia("(pointer: fine)").matches) canvas.requestPointerLock?.();
+      if (matchMedia("(pointer: fine)").matches && !CraftUI.isOpen)
+        canvas.requestPointerLock?.();
     });
     window.addEventListener("mousemove", e => {
       if (document.pointerLockElement !== canvas) return;
@@ -149,16 +168,16 @@ class Controls {
     });
     canvas.addEventListener("mousedown", e => {
       if (document.pointerLockElement !== canvas) return;
-      if (e.button === 0) this.onBreak && this.onBreak();
-      if (e.button === 2) this.onPlace && this.onPlace();
+      if (e.button === 0) this.breaking = true;
+      if (e.button === 2) this.placing = true;
+    });
+    window.addEventListener("mouseup", e => {
+      if (e.button === 0) this.breaking = false;
+      if (e.button === 2) this.placing = false;
     });
     canvas.addEventListener("contextmenu", e => e.preventDefault());
-  }
-
-  _syncKeys(k) {
-    const f = (k.KeyW || k.KeyZ) ? 1 : 0, b = k.KeyS ? 1 : 0;
-    const l = (k.KeyA || k.KeyQ) ? 1 : 0, r = k.KeyD ? 1 : 0;
-    this.input.moveY = f - b;
-    this.input.moveX = r - l;
+    window.addEventListener("wheel", e => {
+      this.select(this.selected + (e.deltaY > 0 ? 1 : -1));
+    }, { passive: true });
   }
 }

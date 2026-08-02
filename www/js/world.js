@@ -1,33 +1,40 @@
-// Monde "infini" : les chunks sont chargés autour du joueur et déchargés au loin.
-// La construction des maillages est étalée sur plusieurs frames (file d'attente)
-// pour ne jamais bloquer le rendu.
+// Monde infini : chunks chargés autour du joueur, déchargés au loin,
+// maillage étalé sur plusieurs frames.
 class World {
   constructor(scene) {
     this.scene = scene;
-    this.chunks = new Map();       // "cx,cz" -> Chunk
-    this.buildQueue = [];          // chunks en attente de maillage
-    this.RADIUS = 3;               // rayon de chargement (7x7 chunks)
+    this.chunks = new Map();
+    this.buildQueue = [];
+    this.RADIUS = 3;
 
-    // Matériau des blocs (atlas) — backFaceCulling désactivé : robuste et
-    // le coût est faible car les faces cachées ne sont même pas générées.
-    this.solidMat = new BABYLON.StandardMaterial("solid", scene);
-    this.solidMat.diffuseTexture = Blocks.createAtlasTexture(scene);
-    this.solidMat.specularColor = new BABYLON.Color3(0, 0, 0);
-    this.solidMat.backFaceCulling = false;
-    this.solidMat.freeze();
+    const atlas = Blocks.createAtlasTexture(scene);
+    this.atlas = atlas;
 
-    this.waterMat = new BABYLON.StandardMaterial("water", scene);
-    this.waterMat.diffuseColor = new BABYLON.Color3(0.22, 0.42, 0.85);
-    this.waterMat.alpha = 0.6;
-    this.waterMat.specularColor = new BABYLON.Color3(0.3, 0.3, 0.3);
-    this.waterMat.backFaceCulling = false;
-    this.waterMat.freeze();
+    // L'éclairage réel est dans les couleurs de sommets (AO + orientation),
+    // donc les matériaux restent neutres : pas de spéculaire, pas de reflet parasite.
+    const base = name => {
+      const m = new BABYLON.StandardMaterial(name, scene);
+      m.diffuseTexture = atlas;
+      m.specularColor = new BABYLON.Color3(0, 0, 0);
+      m.ambientColor = new BABYLON.Color3(0, 0, 0);
+      m.backFaceCulling = true;
+      return m;
+    };
+
+    this.mats = {
+      solid: base("solid"),
+      glass: base("glass"),
+      water: base("water")
+    };
+    this.mats.glass.alpha = 0.55;
+    this.mats.glass.backFaceCulling = false;
+    this.mats.glass.separateCullingPass = true;
+    this.mats.water.alpha = 0.72;
+    this.mats.water.backFaceCulling = false;
   }
 
   key(cx, cz) { return cx + "," + cz; }
 
-  // Bloc en coordonnées MONDE. Si le chunk n'est pas chargé, on interroge
-  // directement la génération (déterministe) + les éditions sauvegardées.
   getBlock(x, y, z) {
     if (y < 0) return Blocks.B.STONE;
     if (y >= CHUNK.HEIGHT) return Blocks.B.AIR;
@@ -45,35 +52,32 @@ class World {
 
   isSolidAt(x, y, z) { return Blocks.isSolid(this.getBlock(x, y, z)); }
 
-  // Pose / casse un bloc, sauvegarde l'édition, reconstruit le(s) maillage(s).
   setBlock(x, y, z, id) {
-    if (y < 0 || y >= CHUNK.HEIGHT) return;
+    if (y < 0 || y >= CHUNK.HEIGHT) return false;
     const cx = Math.floor(x / CHUNK.SIZE), cz = Math.floor(z / CHUNK.SIZE);
     const lx = x - cx * CHUNK.SIZE, lz = z - cz * CHUNK.SIZE;
     const chunk = this.chunks.get(this.key(cx, cz));
-    if (!chunk) return;
+    if (!chunk) return false;
     chunk.set(lx, y, lz, id);
     Save.setEdit(chunk.key, Chunk.index(lx, y, lz), id);
-    chunk.buildMesh(this.scene, this, this.solidMat, this.waterMat);
-    // Bloc en bordure -> reconstruire aussi le chunk voisin concerné
-    const neighbors = [];
-    if (lx === 0) neighbors.push([cx - 1, cz]);
-    if (lx === CHUNK.SIZE - 1) neighbors.push([cx + 1, cz]);
-    if (lz === 0) neighbors.push([cx, cz - 1]);
-    if (lz === CHUNK.SIZE - 1) neighbors.push([cx, cz + 1]);
-    for (const [nx, nz] of neighbors) {
-      const nc = this.chunks.get(this.key(nx, nz));
-      if (nc && nc.built) nc.buildMesh(this.scene, this, this.solidMat, this.waterMat);
+    chunk.buildMesh(this.scene, this, this.mats);
+
+    const nb = [];
+    if (lx === 0) nb.push([cx - 1, cz]);
+    if (lx === CHUNK.SIZE - 1) nb.push([cx + 1, cz]);
+    if (lz === 0) nb.push([cx, cz - 1]);
+    if (lz === CHUNK.SIZE - 1) nb.push([cx, cz + 1]);
+    for (const [ax, az] of nb) {
+      const c = this.chunks.get(this.key(ax, az));
+      if (c && c.built) c.buildMesh(this.scene, this, this.mats);
     }
+    return true;
   }
 
-  // Appelé chaque frame : charge autour du joueur, décharge au loin,
-  // et construit AU PLUS un maillage par frame (fluidité).
-  update(playerPos) {
+  update(playerPos, budget = 1) {
     const pcx = Math.floor(playerPos.x / CHUNK.SIZE);
     const pcz = Math.floor(playerPos.z / CHUNK.SIZE);
 
-    // Chargement (en spirale de distance croissante)
     for (let r = 0; r <= this.RADIUS; r++) {
       for (let dx = -r; dx <= r; dx++) {
         for (let dz = -r; dz <= r; dz++) {
@@ -89,9 +93,8 @@ class World {
       }
     }
 
-    // Déchargement
     for (const [k, c] of this.chunks) {
-      if (Math.max(Math.abs(c.cx - pcx), Math.abs(c.cz - pcz)) > this.RADIUS + 2) {
+      if (Math.max(Math.abs(c.cx - pcx), Math.abs(c.cz - pcz)) > this.RADIUS + 1) {
         c.dispose();
         this.chunks.delete(k);
         const qi = this.buildQueue.indexOf(c);
@@ -99,13 +102,12 @@ class World {
       }
     }
 
-    // Maillage : 1 chunk max par frame, le plus proche d'abord
     if (this.buildQueue.length > 0) {
       this.buildQueue.sort((a, b) =>
         (Math.abs(a.cx - pcx) + Math.abs(a.cz - pcz)) -
         (Math.abs(b.cx - pcx) + Math.abs(b.cz - pcz)));
-      const c = this.buildQueue.shift();
-      c.buildMesh(this.scene, this, this.solidMat, this.waterMat);
+      for (let i = 0; i < budget && this.buildQueue.length; i++)
+        this.buildQueue.shift().buildMesh(this.scene, this, this.mats);
     }
   }
 

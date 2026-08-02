@@ -1,38 +1,40 @@
-// Point d'entrée : assemble les sous-systèmes (génération, monde, joueur,
-// contrôles, sauvegarde) dans la boucle de rendu Babylon.
+// Point d'entrée : assemble génération, monde, joueur, contrôles, inventaire.
 window.__start = function () {
   if (window.__started || typeof BABYLON === "undefined") return;
   window.__started = true;
 
   const canvas = document.getElementById("game");
   const engine = new BABYLON.Engine(canvas, true, {
-    antialias: false,                        // pixels nets + perf mobile
+    antialias: false,
+    stencil: false,
     powerPreference: "high-performance"
   });
-  engine.setHardwareScalingLevel(1 / Math.min(window.devicePixelRatio, 2));
+  engine.setHardwareScalingLevel(1 / Math.min(window.devicePixelRatio || 1, 2));
 
   const scene = new BABYLON.Scene(engine);
-  scene.clearColor = new BABYLON.Color4(0.55, 0.75, 0.95, 1);
+  const SKY = new BABYLON.Color3(0.53, 0.74, 0.95);
+  scene.clearColor = new BABYLON.Color4(SKY.r, SKY.g, SKY.b, 1);
+  scene.ambientColor = new BABYLON.Color3(0, 0, 0);
   scene.fogMode = BABYLON.Scene.FOGMODE_LINEAR;
-  scene.fogColor = new BABYLON.Color3(0.55, 0.75, 0.95);
-  scene.fogStart = 40;
-  scene.fogEnd = 60;
-  scene.autoClear = true;
+  scene.fogColor = SKY;
+  scene.fogStart = 30;
+  scene.fogEnd = 52;
 
-  // Lumières : ambiance + soleil directionnel
-  const hemi = new BABYLON.HemisphericLight("hemi", new BABYLON.Vector3(0.3, 1, 0.2), scene);
-  hemi.intensity = 0.85;
-  hemi.groundColor = new BABYLON.Color3(0.4, 0.4, 0.45);
-  const sun = new BABYLON.DirectionalLight("sun", new BABYLON.Vector3(-0.5, -1, -0.3), scene);
-  sun.intensity = 0.5;
+  // Lumière volontairement PLATE : tout l'ombrage vient des couleurs de sommets
+  // (occlusion ambiante + orientation de face) calculées au maillage.
+  const light = new BABYLON.HemisphericLight("l", new BABYLON.Vector3(0, 1, 0), scene);
+  light.diffuse = new BABYLON.Color3(1, 1, 1);
+  light.groundColor = new BABYLON.Color3(1, 1, 1);
+  light.specular = new BABYLON.Color3(0, 0, 0);
+  light.intensity = 1;
 
-  // Caméra pilotée manuellement (position/rotation = celles du joueur)
   const camera = new BABYLON.UniversalCamera("cam", new BABYLON.Vector3(0, 40, 0), scene);
-  camera.minZ = 0.1;
-  camera.maxZ = 120;
-  camera.inputs.clear();                     // on gère nous-mêmes les entrées
+  camera.minZ = 0.08;
+  camera.maxZ = 140;
+  camera.fov = 1.25;
+  camera.inputs.clear();
 
-  // --- Initialisation du monde ---
+  // --- Monde ---
   const saved = Save.load();
   const seed = saved.seed ?? (Math.random() * 2 ** 31) | 0;
   Save.setSeed(seed);
@@ -44,63 +46,111 @@ window.__start = function () {
   if (saved.player) {
     player.pos.set(saved.player.x, saved.player.y, saved.player.z);
     player.yaw = saved.player.yaw; player.pitch = saved.player.pitch;
-  } else {
-    player.spawn();
   }
 
-  const controls = new Controls(canvas, player);
+  // Inventaire : petit stock de départ pour pouvoir construire tout de suite
+  Inventory.set(saved.inv || {
+    [Blocks.B.PLANK]: 32, [Blocks.B.COBBLE]: 16, [Blocks.B.SAND]: 8
+  });
+  CraftUI.build();
 
-  controls.onBreak = () => {
-    const r = player.raycast();
-    if (r) world.setBlock(r.hit.x, r.hit.y, r.hit.z, Blocks.B.AIR);
-  };
-  controls.onPlace = () => {
+  const controls = new Controls(canvas, player);
+  controls.select(6); // planches
+
+  // --- Surbrillance du bloc visé (12 arêtes) ---
+  const E = [[0,0,0],[1,0,0],[1,0,1],[0,0,1],[0,1,0],[1,1,0],[1,1,1],[0,1,1]];
+  const edges = [[0,1],[1,2],[2,3],[3,0],[4,5],[5,6],[6,7],[7,4],[0,4],[1,5],[2,6],[3,7]]
+    .map(([a, b]) => [
+      new BABYLON.Vector3(E[a][0], E[a][1], E[a][2]),
+      new BABYLON.Vector3(E[b][0], E[b][1], E[b][2])
+    ]);
+  const highlight = BABYLON.MeshBuilder.CreateLineSystem("hl", { lines: edges }, scene);
+  highlight.color = new BABYLON.Color3(0.05, 0.05, 0.05);
+  highlight.isPickable = false;
+  highlight.scaling = new BABYLON.Vector3(1.004, 1.004, 1.004);
+  highlight.setEnabled(false);
+
+  // --- Casser / poser ---
+  const buzz = ms => navigator.vibrate && navigator.vibrate(ms);
+
+  function doBreak() {
     const r = player.raycast();
     if (!r) return;
-    const p = r.prev;
+    const id = world.getBlock(r.hit.x, r.hit.y, r.hit.z);
+    if (id === Blocks.B.AIR) return;
+    if (world.setBlock(r.hit.x, r.hit.y, r.hit.z, Blocks.B.AIR)) {
+      Inventory.add(Blocks.dropOf(id), 1);
+      buzz(15);
+    }
+  }
+
+  function doPlace() {
+    const r = player.raycast();
+    if (!r) return;
+    const p = r.prev, id = controls.selectedBlock;
+    if (Inventory.count(id) <= 0) { flash("Plus de " + Blocks.NAMES[id]); return; }
+    const at = world.getBlock(p.x, p.y, p.z);
+    if (at !== Blocks.B.AIR && at !== Blocks.B.WATER) return;
     if (player.overlapsPlayer(p.x, p.y, p.z)) return;
-    if (world.getBlock(p.x, p.y, p.z) !== Blocks.B.AIR &&
-        world.getBlock(p.x, p.y, p.z) !== Blocks.B.WATER) return;
-    world.setBlock(p.x, p.y, p.z, controls.selectedBlock);
-  };
+    if (world.setBlock(p.x, p.y, p.z, id)) { Inventory.take(id, 1); buzz(10); }
+  }
 
-  // Pré-chargement autour du spawn avant de masquer l'écran de chargement
-  world.update(player.pos);
+  const toast = document.getElementById("toast");
+  let toastT = 0;
+  function flash(msg) { toast.textContent = msg; toast.style.opacity = 1; toastT = 1.4; }
+
+  // --- Démarrage : pré-chargement puis placement du joueur en surface ---
+  world.update(player.pos, 4);
   const loading = document.getElementById("loading");
-  const warmup = () => {
-    world.update(player.pos);
-    if (world.pendingBuilds > 0) { requestAnimationFrame(warmup); }
-    else { loading.style.display = "none"; }
-  };
-  warmup();
+  const bar = document.getElementById("loading-bar");
+  const total = world.pendingBuilds || 1;
 
-  // --- Boucle de jeu ---
+  (function warmup() {
+    world.update(player.pos, 4);
+    const done = 1 - world.pendingBuilds / total;
+    bar.style.width = Math.max(4, done * 100) + "%";
+    if (world.pendingBuilds > 0) return requestAnimationFrame(warmup);
+    if (!saved.player) player.spawn();
+    loading.style.display = "none";
+  })();
+
+  // --- Boucle ---
   const info = document.getElementById("info");
-  let saveTimer = 0, infoTimer = 0;
+  let saveT = 0, infoT = 0, breakT = 0, placeT = 0;
 
   engine.runRenderLoop(() => {
     const dt = engine.getDeltaTime() / 1000;
 
-    player.update(dt, controls.input);
+    player.update(dt, CraftUI.isOpen ? { moveX: 0, moveY: 0, jump: false } : controls.input);
     world.update(player.pos);
 
     camera.position.copyFrom(player.eyePos());
     camera.rotation.y = player.yaw;
     camera.rotation.x = -player.pitch;
 
-    saveTimer += dt;
-    if (saveTimer > 2) {
-      saveTimer = 0;
-      Save.setPlayer(player.pos, player.yaw, player.pitch);
-    }
+    // Bloc visé
+    const aim = player.raycast();
+    if (aim) {
+      highlight.setEnabled(true);
+      highlight.position.set(aim.hit.x - 0.002, aim.hit.y - 0.002, aim.hit.z - 0.002);
+    } else highlight.setEnabled(false);
 
-    infoTimer += dt;
-    if (infoTimer > 0.5) {
-      infoTimer = 0;
+    // Répétition casser / poser
+    breakT -= dt; placeT -= dt;
+    if (controls.breaking && breakT <= 0) { doBreak(); breakT = 0.25; }
+    if (controls.placing && placeT <= 0) { doPlace(); placeT = 0.22; }
+
+    if (toastT > 0) { toastT -= dt; if (toastT <= 0) toast.style.opacity = 0; }
+
+    saveT += dt;
+    if (saveT > 2) { saveT = 0; Save.setPlayer(player.pos, player.yaw, player.pitch); }
+
+    infoT += dt;
+    if (infoT > 0.5) {
+      infoT = 0;
       info.textContent =
-        `FPS ${engine.getFps().toFixed(0)}\n` +
-        `XYZ ${player.pos.x.toFixed(0)} ${player.pos.y.toFixed(0)} ${player.pos.z.toFixed(0)}\n` +
-        `Chunks ${world.chunks.size}`;
+        `FPS ${engine.getFps().toFixed(0)}   XYZ ${player.pos.x.toFixed(0)} ` +
+        `${player.pos.y.toFixed(0)} ${player.pos.z.toFixed(0)}`;
     }
 
     scene.render();
@@ -109,6 +159,4 @@ window.__start = function () {
   window.addEventListener("resize", () => engine.resize());
 };
 
-// Babylon chargé en local -> démarrage direct ; sinon le fallback CDN
-// (dans index.html) appellera window.__start une fois chargé.
 if (typeof BABYLON !== "undefined") window.__start();
