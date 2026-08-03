@@ -77,6 +77,15 @@ Murs, Sol ou Vider s'appliquent au volume entier. Une maison de 9 × 4 × 7 se
 monte en douze gestes au lieu de deux cent dix poses. Douze opérations sont
 annulables (↶).
 
+## Ombres portées
+
+Désactivées par défaut (⚙ → Ombres portées) : c'est le seul poste capable de
+faire chuter la fréquence d'images, la scène devant être rendue une seconde fois
+depuis le soleil. Trois garde-fous : seuls les chunks à deux de distance
+projettent, la carte d'ombre suit le joueur au lieu de couvrir tout le monde, et
+la direction du soleil reprend celle déjà cuite dans les couleurs de sommets,
+faute de quoi les ombres tomberaient du mauvais côté.
+
 ## Sons
 
 Entièrement synthétisés, sans aucun fichier audio : le timbre suit le matériau

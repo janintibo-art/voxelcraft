@@ -239,6 +239,7 @@ const Homes = (() => {
       npc.anims = { idle: pick(["idle", "repos"]), walk: pick(["walk", "marche"]) };
       npc.node = root;
       npc.meshes = res.meshes;
+      if (typeof Shadows !== "undefined") Shadows.addEntity(res.meshes);
       npc.current = null;
       npc.dispose = () => {
         for (const g of groups) { try { g.dispose(); } catch (e) {} }

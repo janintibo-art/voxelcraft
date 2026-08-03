@@ -126,6 +126,7 @@ window.__start = function () {
     if (msg) box.textContent = msg;
   });
   Falling.init(world);
+  Shadows.init(scene, light, world);
   Homes.init(world);
   Homes.attachScene(scene);
   Homes.load(saved.homes);
@@ -289,6 +290,16 @@ window.__start = function () {
     modePanel.classList.add("hidden");
     Panels.Palette.toggle(true);
   });
+  // Ombres portées : coûteuses, donc laissées au choix du joueur
+  UI.tap(document.getElementById("mode-shadows"), () => {
+    const on = !Shadows.isEnabled();
+    const ok = Shadows.setEnabled(on, { x: Math.floor(player.pos.x / CHUNK.SIZE),
+                                        z: Math.floor(player.pos.z / CHUNK.SIZE) });
+    document.getElementById("mode-shadows").classList.toggle("active", ok && on);
+    if (!ok) { flash("Ombres indisponibles sur cet appareil"); return; }
+    flash(on ? "Ombres activées — surveille les FPS" : "Ombres désactivées");
+  });
+
   // Son
   UI.tap(document.getElementById("mode-sound"), () => {
     const on = !Sound.isEnabled();
@@ -614,7 +625,7 @@ window.__start = function () {
 
   // --- Boucle ---
   const info = document.getElementById("info");
-  let saveT = 0, infoT = 0, breakT = 0, placeT = 0, stepT = 0, wasOnGround = true;
+  let saveT = 0, infoT = 0, breakT = 0, placeT = 0, stepT = 0, shadowT = 0, wasOnGround = true;
 
   engine.runRenderLoop(() => {
     const dt = engine.getDeltaTime() / 1000;
@@ -623,6 +634,15 @@ window.__start = function () {
     world.update(player.pos);
 
     DayNight.update(dt);
+    if (Shadows.isEnabled()) {
+      Shadows.update(player.pos, DayNight.sample(DayNight.time).level * 0.32);
+      shadowT -= dt;
+      if (shadowT <= 0) {
+        shadowT = 0.5;      // la liste des projeteurs ne change pas si vite
+        Shadows.refreshCasters({ x: Math.floor(player.pos.x / CHUNK.SIZE),
+                                 z: Math.floor(player.pos.z / CHUNK.SIZE) });
+      }
+    }
     Falling.update();
     Homes.update(dt);
     Homes.render(player.pos);

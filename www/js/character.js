@@ -128,6 +128,7 @@ const Character = (() => {
       root.computeWorldMatrix(true);
 
       indexAnimations(res.animationGroups || []);
+      if (typeof Shadows !== "undefined") Shadows.addEntity(meshes);
       ensureShadow();
       root.setEnabled(false);
       loaded = true;

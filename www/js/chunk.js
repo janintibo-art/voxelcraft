@@ -182,7 +182,10 @@ class Chunk {
   }
 
   dispose() {
-    for (const m of this.meshes) m.dispose();
+    for (const m of this.meshes) {
+      if (typeof Shadows !== "undefined") Shadows.removeMesh(m);
+      m.dispose();
+    }
     this.meshes.length = 0;
     this.built = false;
   }
@@ -356,6 +359,9 @@ class Chunk {
       mesh.isPickable = false;
       mesh.alphaIndex = alphaIndex;
       mesh.freezeWorldMatrix();
+      mesh._chunkKey = this.key;
+      if (typeof Shadows !== "undefined" && Shadows.isEnabled())
+        mesh.receiveShadows = true;
       this.meshes.push(mesh);
     };
 
