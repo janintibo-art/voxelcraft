@@ -21,6 +21,7 @@ class Controls {
   // L'emplacement sélectionné dans la barre du bas, et ce qu'il contient
   get selectedSlot() { return this.selected; }
   get selectedStack() { return Inventory.get(this.selected); }
+  get stairMode() { return true; }   // les escaliers s'orientent vers le joueur
   get selectedBlock() {
     const s = Inventory.get(this.selected);
     return s ? s.id : 0;

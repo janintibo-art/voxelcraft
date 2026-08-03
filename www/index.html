@@ -50,6 +50,20 @@
     <p id="bag-hint"></p>
   </div>
 
+  <div id="chest" class="hidden">
+    <div class="craft-head">
+      <h2>Coffre</h2>
+      <div class="head-actions">
+        <button id="chest-takeall">Tout prendre</button>
+        <button id="chest-close" aria-label="Fermer">✕</button>
+      </div>
+    </div>
+    <div id="chest-grid"></div>
+    <p id="chest-hint"></p>
+    <div class="chest-sep">Ton inventaire</div>
+    <div id="chest-inv"></div>
+  </div>
+
   <div id="craft" class="hidden">
     <div class="craft-head">
       <h2>Fabrication</h2>
@@ -127,6 +141,7 @@
   <script src="js/blocks.js"></script>
   <script src="js/save.js"></script>
   <script src="js/inventory.js"></script>
+  <script src="js/chests.js"></script>
   <script src="js/panels.js"></script>
   <script src="js/worldgen.js"></script>
   <script src="js/chunk.js"></script>

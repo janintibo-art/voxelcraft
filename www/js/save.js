@@ -2,7 +2,7 @@
 // régénérable, la génération étant déterministe). Écriture différée.
 const Save = (() => {
   const KEY = "voxelcraft_world_v2";
-  let data = { seed: null, edits: {}, player: null, inv: null };
+  let data = { seed: null, edits: {}, player: null, slots: null, chests: {} };
   let dirty = false;
 
   function load() {
@@ -32,11 +32,22 @@ const Save = (() => {
     dirty = true;
   }
   function setSlots(slots) { data.slots = slots; dirty = true; }
+
+  // Coffres : seuls ceux que le joueur a ouverts sont mémorisés, les autres
+  // restent régénérables à partir de leur position.
+  function setChest(k, slots) {
+    if (!data.chests) data.chests = {};
+    data.chests[k] = slots; dirty = true;
+  }
+  const getChest = k => (data.chests && data.chests[k]) || null;
+  function clearChest(k) {
+    if (data.chests) { delete data.chests[k]; dirty = true; }
+  }
   function setCharacter(id) { data.character = id; dirty = true; }
   function setSeed(seed) { data.seed = seed; dirty = true; }
 
   function reset() {
-    data = { seed: null, edits: {}, player: null, inv: null };
+    data = { seed: null, edits: {}, player: null, slots: null, chests: {} };
     localStorage.removeItem(KEY);
   }
 
@@ -44,6 +55,6 @@ const Save = (() => {
   window.addEventListener("pagehide", flush);
   document.addEventListener("visibilitychange", () => { if (document.hidden) flush(); });
 
-  return { load, flush, setEdit, getEdits, setPlayer, setSlots, setCharacter,
+  return { load, flush, setEdit, getEdits, setPlayer, setSlots, setChest, getChest, clearChest, setCharacter,
            setSeed, reset, get data() { return data; } };
 })();

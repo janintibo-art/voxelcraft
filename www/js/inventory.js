@@ -140,7 +140,14 @@ const Inventory = (() => {
     { out: B.BRICK,  n: 1, cost: { [B.DIRT]: 4 },   label: "Briques" },
     { out: B.STONE,  n: 1, cost: { [B.COBBLE]: 4 }, label: "Pierre lisse" },
     { out: B.COBBLE, n: 4, cost: { [B.STONE]: 1 },  label: "Pierre taillée" },
-    { out: B.WOOD,   n: 1, cost: { [B.PLANK]: 4 },  label: "Rondin" }
+    { out: B.WOOD,   n: 1, cost: { [B.PLANK]: 4 },  label: "Rondin" },
+    { out: B.SLAB_STONE,   n: 6, cost: { [B.COBBLE]: 3 }, label: "Dalles de pierre" },
+    { out: B.SLAB_WOOD,    n: 6, cost: { [B.PLANK]: 3 },  label: "Dalles de bois" },
+    { out: B.STAIRS_STONE_N, n: 4, cost: { [B.COBBLE]: 6 }, label: "Escaliers de pierre" },
+    { out: B.STAIRS_WOOD_N,  n: 4, cost: { [B.PLANK]: 6 },  label: "Escaliers de bois" },
+    { out: B.FENCE,  n: 4, cost: { [B.PLANK]: 2 },  label: "Poteaux" },
+    { out: B.CHEST,  n: 1, cost: { [B.PLANK]: 8 },  label: "Coffre" },
+    { out: B.TORCH,  n: 4, cost: { [B.COAL]: 1, [B.PLANK]: 1 }, label: "Torches" }
   ];
 
   function canCraft(r) {

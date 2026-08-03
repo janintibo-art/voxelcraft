@@ -2,14 +2,35 @@
 const Blocks = (() => {
   const B = {
     AIR: 0, GRASS: 1, DIRT: 2, STONE: 3, SAND: 4, WOOD: 5,
-    LEAVES: 6, WATER: 7, PLANK: 8, COBBLE: 9, BRICK: 10, GLASS: 11
+    LEAVES: 6, WATER: 7, PLANK: 8, COBBLE: 9, BRICK: 10, GLASS: 11,
+    // Blocs de forme : demi-hauteur, marches orientées, poteau, coffre
+    SLAB_STONE: 12, SLAB_WOOD: 13,
+    STAIRS_STONE_N: 14, STAIRS_STONE_E: 15, STAIRS_STONE_S: 16, STAIRS_STONE_W: 17,
+    STAIRS_WOOD_N: 18, STAIRS_WOOD_E: 19, STAIRS_WOOD_S: 20, STAIRS_WOOD_W: 21,
+    FENCE: 22, CHEST: 23,
+    // Souterrain
+    COAL: 24, IRON: 25, GOLD: 26, DIAMOND: 27, GRAVEL: 28, BEDROCK: 29,
+    TORCH: 30
+  };
+
+  // Familles d'escaliers, dans l'ordre nord, est, sud, ouest
+  const STAIR_SETS = {
+    stone: [B.STAIRS_STONE_N, B.STAIRS_STONE_E, B.STAIRS_STONE_S, B.STAIRS_STONE_W],
+    wood:  [B.STAIRS_WOOD_N, B.STAIRS_WOOD_E, B.STAIRS_WOOD_S, B.STAIRS_WOOD_W]
   };
 
   const NAMES = {
     [B.GRASS]: "Herbe", [B.DIRT]: "Terre", [B.STONE]: "Pierre", [B.SAND]: "Sable",
     [B.WOOD]: "Bois", [B.LEAVES]: "Feuilles", [B.WATER]: "Eau", [B.PLANK]: "Planches",
-    [B.COBBLE]: "Pierre taillée", [B.BRICK]: "Briques", [B.GLASS]: "Verre"
+    [B.COBBLE]: "Pierre taillée", [B.BRICK]: "Briques", [B.GLASS]: "Verre",
+    [B.SLAB_STONE]: "Dalle de pierre", [B.SLAB_WOOD]: "Dalle de bois",
+    [B.FENCE]: "Poteau", [B.CHEST]: "Coffre",
+    [B.COAL]: "Charbon", [B.IRON]: "Fer", [B.GOLD]: "Or", [B.DIAMOND]: "Diamant",
+    [B.GRAVEL]: "Gravier", [B.BEDROCK]: "Socle", [B.TORCH]: "Torche"
   };
+  for (const [mat, ids] of Object.entries(STAIR_SETS))
+    for (const id of ids)
+      NAMES[id] = mat === "stone" ? "Escalier de pierre" : "Escalier de bois";
 
   // Emplacements dans l'atlas 8x8. L'index EST le préfixe du nom de fichier
   // dans www/assets/textures/ (ex. 04_cobblestone.png -> tuile 4).
@@ -19,7 +40,7 @@ const Blocks = (() => {
     LEAVES: 8, WATER: 9, PLANK: 10, BRICK: 11,
     GLASS: 12, GRAVEL: 13, COAL: 14, IRON: 15,
     GOLD: 16, DIAMOND: 17, BEDROCK: 18, SNOW: 19,
-    CRAFT_TOP: 20, CRAFT_SIDE: 21, FURNACE_FRONT: 22, FURNACE_SIDE: 23
+    CHEST_TOP: 20, CHEST_SIDE: 21, CHEST_FRONT: 22, TORCH: 23
   };
 
   // Pour chaque bloc : [tuile dessus, tuile côté, tuile dessous]
@@ -34,16 +55,43 @@ const Blocks = (() => {
     [B.PLANK]:  [T.PLANK, T.PLANK, T.PLANK],
     [B.COBBLE]: [T.COBBLE, T.COBBLE, T.COBBLE],
     [B.BRICK]:  [T.BRICK, T.BRICK, T.BRICK],
-    [B.GLASS]:  [T.GLASS, T.GLASS, T.GLASS]
+    [B.GLASS]:  [T.GLASS, T.GLASS, T.GLASS],
+    [B.SLAB_STONE]: [T.STONE, T.STONE, T.STONE],
+    [B.SLAB_WOOD]:  [T.PLANK, T.PLANK, T.PLANK],
+    [B.FENCE]:  [T.PLANK, T.PLANK, T.PLANK],
+    [B.CHEST]:  [T.CHEST_TOP, T.CHEST_SIDE, T.CHEST_TOP],
+    [B.COAL]:    [T.COAL, T.COAL, T.COAL],
+    [B.IRON]:    [T.IRON, T.IRON, T.IRON],
+    [B.GOLD]:    [T.GOLD, T.GOLD, T.GOLD],
+    [B.DIAMOND]: [T.DIAMOND, T.DIAMOND, T.DIAMOND],
+    [B.GRAVEL]:  [T.GRAVEL, T.GRAVEL, T.GRAVEL],
+    [B.TORCH]:   [T.TORCH, T.TORCH, T.TORCH],
+    [B.BEDROCK]: [T.BEDROCK, T.BEDROCK, T.BEDROCK]
   };
+  for (const id of STAIR_SETS.stone) FACES[id] = [T.STONE, T.STONE, T.STONE];
+  for (const id of STAIR_SETS.wood)  FACES[id] = [T.PLANK, T.PLANK, T.PLANK];
 
-  const isSolid  = id => id !== B.AIR && id !== B.WATER;          // bloque le joueur
-  const isOpaque = id => id !== B.AIR && id !== B.WATER && id !== B.GLASS;
+  const isSolid  = id => id !== B.AIR && id !== B.WATER && id !== B.TORCH;          // bloque le joueur
+  // « Opaque » sert au masquage des faces voisines : une dalle ou un poteau
+  // laisse voir derrière lui, il ne doit donc jamais masquer.
+  const isOpaque = id => id !== B.AIR && id !== B.WATER && id !== B.GLASS &&
+                         !SHAPES[id];
   const isLiquid = id => id === B.WATER;
 
   // Ce que donne un bloc quand on le casse
   const DROPS = { [B.GRASS]: B.DIRT, [B.STONE]: B.COBBLE };
+  // Un escalier cassé revient toujours sous sa forme de référence : sans cela
+  // l'inventaire se remplirait de quatre piles pour un même objet.
+  for (const ids of Object.values(STAIR_SETS))
+    for (const id of ids) DROPS[id] = ids[0];
   const dropOf = id => DROPS[id] ?? id;
+
+  // Intensité émise par un bloc, sur l'échelle 0-15 de la propagation
+  const LIGHT = { [B.TORCH]: 14 };
+  const lightOf = id => LIGHT[id] || 0;
+
+  // Le socle du monde ne se casse pas : sans lui on tomberait hors du monde
+  const canBreak = id => id !== B.BEDROCK;
 
   const ATLAS = 8;      // grille 8x8
   const TILE = 16;      // taille des tuiles dessinées par code
@@ -172,6 +220,40 @@ const Blocks = (() => {
         }
       }
     },
+    [T.CHEST_TOP]: (p, r) => {
+      for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++)
+        p(x, y, r() < 0.2 ? "#7a5424" : "#8b6129");
+      for (let x = 0; x < 16; x++) { p(x, 0, "#5d3f19"); p(x, 15, "#5d3f19"); }
+      for (let y = 0; y < 16; y++) { p(0, y, "#5d3f19"); p(15, y, "#5d3f19"); }
+      for (let x = 2; x < 14; x++) p(x, 7, "#4a3213");
+      for (let x = 6; x <= 9; x++) { p(x, 6, "#d8b24a"); p(x, 8, "#d8b24a"); }
+    },
+    [T.CHEST_SIDE]: (p, r) => {
+      for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++)
+        p(x, y, r() < 0.2 ? "#7a5424" : "#8b6129");
+      for (let x = 0; x < 16; x++) { p(x, 0, "#5d3f19"); p(x, 4, "#4a3213"); p(x, 15, "#5d3f19"); }
+      for (let y = 0; y < 16; y++) { p(0, y, "#5d3f19"); p(15, y, "#5d3f19"); }
+      for (let y = 5; y < 9; y++) for (let x = 6; x <= 9; x++)
+        p(x, y, (x === 6 || x === 9 || y === 5 || y === 8) ? "#a8862f" : "#d8b24a");
+      p(7, 7, "#3a2810"); p(8, 7, "#3a2810");
+    },
+    [T.CHEST_FRONT]: (p, r) => {
+      for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++)
+        p(x, y, r() < 0.2 ? "#7a5424" : "#8b6129");
+      for (let x = 0; x < 16; x++) { p(x, 0, "#5d3f19"); p(x, 15, "#5d3f19"); }
+    },
+    [T.TORCH]: (p, r) => {
+      // La tuile entière est plaquée sur le bâtonnet : elle doit donc être
+      // pleine, la flamme occupant le haut et le manche le reste.
+      for (let y = 5; y < 16; y++) for (let x = 0; x < 16; x++)
+        p(x, y, r() < 0.28 ? "#7d5a2c" : "#8b6633");
+      for (let y = 5; y < 16; y++) { p(0, y, "#5c3f1c"); p(15, y, "#66471f"); }
+      for (let y = 8; y < 16; y += 4) for (let x = 1; x < 15; x++) p(x, y, "#6b4a24");
+      for (let y = 0; y < 5; y++) for (let x = 0; x < 16; x++)
+        p(x, y, y < 2 ? "#fff3b0" : y < 4 ? "#ffd24a" : "#ff9c2a");
+      for (let x = 0; x < 16; x += 5) { p(x, 1, "#ffd24a"); p(x + 2, 3, "#ffe58a"); }
+      for (let x = 0; x < 16; x++) p(x, 5, "#e07a1e");
+    },
     [T.GLASS]: (p, r) => {
       for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) p(x, y, "#a9cfe8");
       for (let x = 0; x < 16; x++) { p(x, 0, "#e6f4ff"); p(x, 15, "#dfeeff"); }
@@ -272,6 +354,51 @@ const Blocks = (() => {
     return [v4(side), v4(side), v4(side), v4(side), v4(top), v4(bot)];
   }
 
-  return { B, T, NAMES, FACES, isSolid, isOpaque, isLiquid, dropOf,
-           uvRect, createAtlasTexture, iconFor, averageColor, boxFaceUV };
+  // --- Formes ---------------------------------------------------------------
+  // Un bloc est décrit par une liste de boîtes exprimées en fraction de bloc.
+  // Absent de cette table = cube plein, cas de très loin le plus fréquent.
+  const FULL = [[0, 0, 0, 1, 1, 1]];
+  const SHAPES = {
+    [B.SLAB_STONE]: [[0, 0, 0, 1, 0.5, 1]],
+    [B.SLAB_WOOD]:  [[0, 0, 0, 1, 0.5, 1]],
+    [B.FENCE]:      [[0.375, 0, 0.375, 0.625, 1, 0.625]],
+    [B.CHEST]:      [[0.0625, 0, 0.0625, 0.9375, 0.875, 0.9375]],
+    [B.TORCH]:      [[0.4375, 0, 0.4375, 0.5625, 0.625, 0.5625]]
+  };
+  // Marches : socle bas plein + marche haute contre la face indiquée
+  const STAIR_TOP = {
+    N: [0, 0.5, 0, 1, 1, 0.5],   // partie haute côté -Z
+    E: [0.5, 0.5, 0, 1, 1, 1],   // côté +X
+    S: [0, 0.5, 0.5, 1, 1, 1],   // côté +Z
+    W: [0, 0.5, 0, 0.5, 1, 1]    // côté -X
+  };
+  for (const [mat, ids] of Object.entries(STAIR_SETS))
+    ["N", "E", "S", "W"].forEach((dir, i) => {
+      SHAPES[ids[i]] = [[0, 0, 0, 1, 0.5, 1], STAIR_TOP[dir]];
+    });
+
+  const shapeOf = id => SHAPES[id] || FULL;
+  const isFullCube = id => !SHAPES[id];
+
+  // Escalier orienté d'après le regard du joueur : la marche monte vers lui
+  function stairsFor(material, yaw) {
+    const set = STAIR_SETS[material];
+    if (!set) return null;
+    // yaw 0 regarde +Z ; on quantifie en quatre directions
+    const q = ((Math.round(yaw / (Math.PI / 2)) % 4) + 4) % 4;
+    return set[[2, 1, 0, 3][q]];   // +Z -> partie haute au sud, etc.
+  }
+
+  const STAIRS_OF = { [B.STONE]: "stone", [B.COBBLE]: "stone", [B.PLANK]: "wood" };
+
+  // Famille d'un escalier déjà posé ou tenu en main, toutes orientations
+  function stairFamily(id) {
+    for (const [mat, ids] of Object.entries(STAIR_SETS))
+      if (ids.includes(id)) return mat;
+    return null;
+  }
+
+  return { B, T, NAMES, FACES, isSolid, isOpaque, isLiquid, dropOf, canBreak, lightOf,
+           uvRect, createAtlasTexture, iconFor, averageColor, boxFaceUV,
+           SHAPES, FULL, shapeOf, isFullCube, stairsFor, stairFamily, STAIR_SETS, STAIRS_OF };
 })();

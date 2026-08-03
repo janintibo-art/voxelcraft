@@ -175,8 +175,126 @@ const Panels = (() => {
     return { build, toggle, refresh, get isOpen() { return open; } };
   })();
 
-  function build() { Bag.build(); Craft.build(); }
-  const anyOpen = () => Bag.isOpen || Craft.isOpen;
+  // ------------------------------------------------------------- Coffre ----
+  const Chest = (() => {
+    let panel, gridC, gridP, cells = [], pcells = [], open = false;
+    let pos = null, slots = null, hint;
 
-  return { build, Bag, Craft, anyOpen };
+    function build() {
+      panel = document.getElementById("chest");
+      gridC = document.getElementById("chest-grid");
+      gridP = document.getElementById("chest-inv");
+      hint = document.getElementById("chest-hint");
+      UI.tap(document.getElementById("chest-close"), () => close());
+      UI.tap(document.getElementById("chest-takeall"), takeAll);
+
+      for (let i = 0; i < Chests.SIZE; i++) {
+        const el = document.createElement("div");
+        el.className = "islot vide";
+        UI.tap(el, () => fromChest(i));
+        gridC.appendChild(el);
+        cells.push(el);
+      }
+      for (let i = 0; i < Inventory.SIZE; i++) {
+        const el = document.createElement("div");
+        el.className = "islot vide";
+        UI.tap(el, () => toChest(i));
+        gridP.appendChild(el);
+        pcells.push(el);
+      }
+      Inventory.onChange(() => { if (open) refresh(); });
+    }
+
+    // Une touche déplace la pile entière d'un côté à l'autre
+    function fromChest(i) {
+      const s = slots[i];
+      if (!s) return;
+      const left = Inventory.add(s.id, s.n);
+      if (left >= s.n) { say("Inventaire plein"); return; }
+      s.n = left;
+      if (s.n <= 0) slots[i] = null;
+      persist();
+    }
+
+    function toChest(i) {
+      const s = Inventory.get(i);
+      if (!s) return;
+      let n = s.n;
+      for (let k = 0; k < Chests.SIZE && n > 0; k++) {
+        const c = slots[k];
+        if (c && c.id === s.id && c.n < Inventory.STACK) {
+          const put = Math.min(Inventory.STACK - c.n, n);
+          c.n += put; n -= put;
+        }
+      }
+      for (let k = 0; k < Chests.SIZE && n > 0; k++) {
+        if (!slots[k]) { slots[k] = { id: s.id, n }; n = 0; }
+      }
+      if (n === s.n) { say("Coffre plein"); return; }
+      Inventory.takeFrom(i, s.n - n);
+      persist();
+    }
+
+    function takeAll() {
+      let plein = false;
+      for (let i = 0; i < Chests.SIZE; i++) {
+        const s = slots[i];
+        if (!s) continue;
+        const left = Inventory.add(s.id, s.n);
+        s.n = left;
+        if (s.n <= 0) slots[i] = null; else plein = true;
+      }
+      if (plein) say("Inventaire plein");
+      persist();
+    }
+
+    function persist() {
+      if (pos) Chests.store(pos.x, pos.y, pos.z, slots);
+      refresh();
+    }
+
+    function say(msg) {
+      if (!hint) return;
+      hint.textContent = msg;
+      clearTimeout(say._t);
+      say._t = setTimeout(refreshHint, 1400);
+    }
+
+    function refreshHint() {
+      if (!hint) return;
+      const n = slots ? slots.filter(Boolean).length : 0;
+      hint.textContent = n
+        ? "Touche une pile pour la prendre, ou une des tiennes pour la ranger."
+        : "Coffre vide.";
+    }
+
+    function refresh() {
+      for (let i = 0; i < cells.length; i++) fillSlot(cells[i], slots[i], false);
+      const inv = Inventory.all();
+      for (let i = 0; i < pcells.length; i++) fillSlot(pcells[i], inv[i], false);
+      refreshHint();
+    }
+
+    function show(x, y, z) {
+      pos = { x, y, z };
+      slots = Chests.contents(x, y, z);
+      Chests.store(x, y, z, slots);      // le coffre devient « visité »
+      open = true;
+      panel.classList.remove("hidden");
+      refresh();
+    }
+
+    function close() {
+      open = false;
+      pos = null;
+      panel.classList.add("hidden");
+    }
+
+    return { build, show, close, get isOpen() { return open; } };
+  })();
+
+  function build() { Bag.build(); Craft.build(); Chest.build(); }
+  const anyOpen = () => Bag.isOpen || Craft.isOpen || Chest.isOpen;
+
+  return { build, Bag, Craft, Chest, anyOpen };
 })();

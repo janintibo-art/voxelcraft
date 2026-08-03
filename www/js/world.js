@@ -58,20 +58,37 @@ class World {
     const lx = x - cx * CHUNK.SIZE, lz = z - cz * CHUNK.SIZE;
     const chunk = this.chunks.get(this.key(cx, cz));
     if (!chunk) return false;
+    const before = chunk.get(lx, y, lz);
     chunk.set(lx, y, lz, id);
     Save.setEdit(chunk.key, Chunk.index(lx, y, lz), id);
-    chunk.buildMesh(this.scene, this, this.mats);
 
-    const nb = [];
-    if (lx === 0) nb.push([cx - 1, cz]);
-    if (lx === CHUNK.SIZE - 1) nb.push([cx + 1, cz]);
-    if (lz === 0) nb.push([cx, cz - 1]);
-    if (lz === CHUNK.SIZE - 1) nb.push([cx, cz + 1]);
-    for (const [ax, az] of nb) {
-      const c = this.chunks.get(this.key(ax, az));
-      if (c && c.built) c.buildMesh(this.scene, this, this.mats);
+    // Poser ou retirer une source lumineuse change l'éclairage alentour :
+    // il faut alors reconstruire aussi les chunks voisins, pas seulement
+    // celui qui borde le bloc modifié.
+    const lightChanged = Blocks.lightOf(before) !== Blocks.lightOf(id);
+    if (lightChanged) chunk.scanLights();
+
+    const dirty = new Set([chunk]);
+    if (lightChanged) {
+      const span = Math.ceil(LIGHT_PAD / CHUNK.SIZE);
+      for (let dz = -span; dz <= span; dz++)
+        for (let dx = -span; dx <= span; dx++) {
+          const c = this.chunks.get(this.key(cx + dx, cz + dz));
+          if (c && c.built) dirty.add(c);
+        }
+    } else {
+      if (lx === 0) this._addChunk(dirty, cx - 1, cz);
+      if (lx === CHUNK.SIZE - 1) this._addChunk(dirty, cx + 1, cz);
+      if (lz === 0) this._addChunk(dirty, cx, cz - 1);
+      if (lz === CHUNK.SIZE - 1) this._addChunk(dirty, cx, cz + 1);
     }
+    for (const c of dirty) c.buildMesh(this.scene, this, this.mats);
     return true;
+  }
+
+  _addChunk(set, cx, cz) {
+    const c = this.chunks.get(this.key(cx, cz));
+    if (c && c.built) set.add(c);
   }
 
   update(playerPos, budget = 1) {

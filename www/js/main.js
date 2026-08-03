@@ -184,6 +184,11 @@ window.__start = function () {
     if (!r) return;
     const id = world.getBlock(r.hit.x, r.hit.y, r.hit.z);
     if (id === Blocks.B.AIR) return;
+    if (!Blocks.canBreak(id)) { flash("Indestructible"); return; }
+    if (id === Blocks.B.CHEST) {
+      const lost = Chests.spill(r.hit.x, r.hit.y, r.hit.z);
+      if (lost) flash("Une partie du contenu est perdue");
+    }
     const drop = Blocks.dropOf(id);
     if (Inventory.freeSpace(drop) < 1) { flash("Inventaire plein"); return; }
     if (world.setBlock(r.hit.x, r.hit.y, r.hit.z, Blocks.B.AIR)) {
@@ -196,14 +201,30 @@ window.__start = function () {
   }
 
   function doPlace() {
+    // Viser un coffre l'ouvre au lieu de poser
+    const aimAt = player.raycast();
+    if (aimAt) {
+      const t = world.getBlock(aimAt.hit.x, aimAt.hit.y, aimAt.hit.z);
+      if (t === Blocks.B.CHEST) {
+        Panels.Chest.show(aimAt.hit.x, aimAt.hit.y, aimAt.hit.z);
+        buzz(12);
+        return;
+      }
+    }
     const stack = controls.selectedStack;
     if (!stack) { flash("Emplacement vide"); return; }
     const r = player.raycast();
     if (!r) { flash("Vise un bloc"); return; }
-    const p = r.prev, id = stack.id;
+    const p = r.prev;
+    // Un escalier se pose face au joueur : son identifiant dépend du regard
+    let id = stack.id;
+    const fam = Blocks.stairFamily(id);
+    if (fam) id = Blocks.stairsFor(fam, player.yaw);
     const at = world.getBlock(p.x, p.y, p.z);
     if (at !== Blocks.B.AIR && at !== Blocks.B.WATER) { flash("Emplacement occupé"); return; }
-    if (player.overlapsPlayer(p.x, p.y, p.z)) { flash("Tu es sur cet emplacement"); return; }
+    if (Blocks.isSolid(id) && player.overlapsPlayer(p.x, p.y, p.z)) {
+      flash("Tu es sur cet emplacement"); return;
+    }
     if (world.setBlock(p.x, p.y, p.z, id)) {
       Inventory.takeFrom(controls.selectedSlot, 1); Effects.swing(); buzz(10);
     } else {

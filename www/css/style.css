@@ -359,3 +359,35 @@ body.has-ui .slot.selected { border-color: transparent; }
 
 /* Une case vide de la barre du bas reste discrète mais visible */
 .slot.empty { opacity: .3; }
+
+/* --------------------------- Coffre --------------------------- */
+#chest {
+  position: fixed; inset: 0; z-index: 58;
+  background: rgba(14,18,26,.95);
+  display: flex; flex-direction: column;
+  padding: calc(14px + env(safe-area-inset-top)) 14px 14px;
+  color: #e9e4d8; overflow-y: auto;
+}
+#chest.hidden { display: none; }
+#chest-takeall {
+  border: none; border-radius: 8px; padding: 10px 14px;
+  background: #6ba644; color: #fff; font-family: inherit;
+  font-size: 13px; font-weight: bold;
+}
+#chest-takeall:active { transform: scale(.95); }
+#chest-grid {
+  display: grid; grid-template-columns: repeat(3, 1fr);
+  gap: 8px; max-width: 260px; margin: 0 auto;
+}
+#chest-hint {
+  margin: 12px 0 4px; font-size: 12px; opacity: .55;
+  text-align: center; line-height: 1.5;
+}
+.chest-sep {
+  font-size: 11px; letter-spacing: 2px; opacity: .45;
+  margin: 14px 0 8px; text-align: center;
+}
+#chest-inv {
+  display: grid; grid-template-columns: repeat(6, 1fr); gap: 7px;
+}
+#chest-inv .islot:nth-child(-n+8) { border-color: rgba(255,225,77,.4); }

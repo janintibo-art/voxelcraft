@@ -34,6 +34,56 @@ const Noise = (() => {
     }
   }
 
+  // --- Perlin 3D : creusement des cavités et répartition des filons --------
+  function grad3(h, x, y, z) {
+    switch (h & 11) {
+      case 0: case 8:  return  x + y;
+      case 1: case 9:  return -x + y;
+      case 2: case 10: return  x - y;
+      case 3: case 11: return -x - y;
+      case 4: return  x + z;
+      case 5: return -x + z;
+      case 6: return  x - z;
+      case 7: return -x - z;
+      default: return 0;
+    }
+  }
+
+  function noise3(x, y, z) {
+    const X = Math.floor(x) & 255, Y = Math.floor(y) & 255, Z = Math.floor(z) & 255;
+    x -= Math.floor(x); y -= Math.floor(y); z -= Math.floor(z);
+    const u = fade(x), v = fade(y), w = fade(z);
+    const A = perm[X] + Y, AA = perm[A & 255] + Z, AB = perm[(A + 1) & 255] + Z;
+    const Bb = perm[(X + 1) & 255] + Y, BA = perm[Bb & 255] + Z, BB = perm[(Bb + 1) & 255] + Z;
+    return lerp(
+      lerp(lerp(grad3(perm[AA & 255], x, y, z),
+                grad3(perm[BA & 255], x - 1, y, z), u),
+           lerp(grad3(perm[AB & 255], x, y - 1, z),
+                grad3(perm[BB & 255], x - 1, y - 1, z), u), v),
+      lerp(lerp(grad3(perm[(AA + 1) & 255], x, y, z - 1),
+                grad3(perm[(BA + 1) & 255], x - 1, y, z - 1), u),
+           lerp(grad3(perm[(AB + 1) & 255], x, y - 1, z - 1),
+                grad3(perm[(BB + 1) & 255], x - 1, y - 1, z - 1), u), v),
+      w);
+  }
+
+  function fbm3(x, y, z, octaves = 3) {
+    let amp = 1, freq = 1, sum = 0, norm = 0;
+    for (let i = 0; i < octaves; i++) {
+      sum += amp * noise3(x * freq, y * freq, z * freq);
+      norm += amp;
+      amp *= 0.5; freq *= 2;
+    }
+    return sum / norm;
+  }
+
+  // Valeur déterministe en [0,1) pour une position 3D
+  function hash3(x, y, z) {
+    let h = Math.imul(x, 374761393) + Math.imul(y, 668265263) + Math.imul(z, 2147483647);
+    h = Math.imul(h ^ (h >>> 13), 1274126177);
+    return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+  }
+
   function noise2(x, y) {
     const X = Math.floor(x) & 255, Y = Math.floor(y) & 255;
     x -= Math.floor(x); y -= Math.floor(y);
@@ -64,5 +114,5 @@ const Noise = (() => {
     return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
   }
 
-  return { init, noise2, fbm, hash2 };
+  return { init, noise2, fbm, hash2, noise3, fbm3, hash3 };
 })();

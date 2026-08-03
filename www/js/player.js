@@ -13,6 +13,7 @@ class Player {
     this.SPEED = 4.5;
     this.JUMP = 8.2;
     this.GRAVITY = -23;
+    this.STEP = 0.62;      // hauteur franchissable sans sauter
   }
 
   // Cherche un point d'apparition sûr : sol solide, deux blocs d'air au-dessus,
@@ -52,16 +53,46 @@ class Player {
     ) === Blocks.B.WATER;
   }
 
-  // L'AABB du joueur (aux pieds en pos) recouvre-t-elle un bloc solide ?
+  // L'AABB du joueur recouvre-t-elle un volume solide ?
+  // On teste les boîtes réelles du bloc : une dalle n'occupe que sa moitié
+  // basse, un poteau qu'un centre étroit.
   collides(px, py, pz) {
     const x0 = Math.floor(px - this.W), x1 = Math.floor(px + this.W);
     const y0 = Math.floor(py),          y1 = Math.floor(py + this.H);
     const z0 = Math.floor(pz - this.W), z1 = Math.floor(pz + this.W);
     for (let x = x0; x <= x1; x++)
       for (let y = y0; y <= y1; y++)
-        for (let z = z0; z <= z1; z++)
-          if (this.world.isSolidAt(x, y, z)) return true;
+        for (let z = z0; z <= z1; z++) {
+          const id = this.world.getBlock(x, y, z);
+          if (!Blocks.isSolid(id)) continue;
+          for (const b of Blocks.shapeOf(id)) {
+            if (px + this.W > x + b[0] && px - this.W < x + b[3] &&
+                py + this.H > y + b[1] && py          < y + b[4] &&
+                pz + this.W > z + b[2] && pz - this.W < z + b[5]) return true;
+          }
+        }
     return false;
+  }
+
+  // Hauteur du dessus du volume le plus haut sous les pieds du joueur,
+  // dans la limite d'une marche. Sert à gravir dalles et escaliers.
+  stepHeight(px, py, pz) {
+    const x0 = Math.floor(px - this.W), x1 = Math.floor(px + this.W);
+    const z0 = Math.floor(pz - this.W), z1 = Math.floor(pz + this.W);
+    const y0 = Math.floor(py - 0.1), y1 = Math.floor(py + this.STEP);
+    let top = -Infinity;
+    for (let x = x0; x <= x1; x++)
+      for (let y = y0; y <= y1; y++)
+        for (let z = z0; z <= z1; z++) {
+          const id = this.world.getBlock(x, y, z);
+          if (!Blocks.isSolid(id)) continue;
+          for (const b of Blocks.shapeOf(id)) {
+            if (px + this.W > x + b[0] && px - this.W < x + b[3] &&
+                pz + this.W > z + b[2] && pz - this.W < z + b[5])
+              top = Math.max(top, y + b[4]);
+          }
+        }
+    return top;
   }
 
   update(dt, input) {
@@ -86,14 +117,25 @@ class Player {
       if (input.jump && this.onGround) { this.vel.y = this.JUMP; this.onGround = false; }
     }
 
-    // Déplacement axe par axe (résolution de collision simple et stable)
-    let nx = this.pos.x + this.vel.x * dt;
-    if (!this.collides(nx, this.pos.y, this.pos.z)) this.pos.x = nx;
+    // Déplacement axe par axe (résolution de collision simple et stable).
+    // Si l'axe est bloqué mais que l'obstacle tient dans une marche, le joueur
+    // la gravit : sans cela, dalles et escaliers seraient infranchissables
+    // sans sauter.
+    const tryMove = (nx, nz) => {
+      if (!this.collides(nx, this.pos.y, nz)) { this.pos.x = nx; this.pos.z = nz; return; }
+      if (!this.onGround) return;
+      const top = this.stepHeight(nx, this.pos.y, nz);
+      if (!isFinite(top)) return;
+      const rise = top - this.pos.y;
+      if (rise <= 0.001 || rise > this.STEP) return;
+      if (this.collides(nx, top + 0.001, nz)) return;
+      this.pos.x = nx; this.pos.z = nz; this.pos.y = top + 0.001;
+    };
 
-    let nz = this.pos.z + this.vel.z * dt;
-    if (!this.collides(this.pos.x, this.pos.y, nz)) this.pos.z = nz;
+    tryMove(this.pos.x + this.vel.x * dt, this.pos.z);
+    tryMove(this.pos.x, this.pos.z + this.vel.z * dt);
 
-    let ny = this.pos.y + this.vel.y * dt;
+    const ny = this.pos.y + this.vel.y * dt;
     if (this.collides(this.pos.x, ny, this.pos.z)) {
       if (this.vel.y < 0) this.onGround = true;
       this.vel.y = 0;
