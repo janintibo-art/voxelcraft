@@ -61,6 +61,10 @@
     </div>
     <div class="zone-actions">
       <button id="zone-rotate">↻ Tourner</button>
+      <button id="zone-mirror">⇆ Miroir</button>
+    </div>
+    <div class="zone-actions">
+      <button id="zone-replace">Remplacer</button>
       <button id="zone-undo">↶ Annuler</button>
     </div>
     <p id="zone-clip" class="forms-hint"></p>
@@ -76,6 +80,7 @@
     <button id="mode-creative" class="zone-wide">Mode construction</button>
     <button id="mode-fly" class="zone-wide">Vol</button>
     <button id="mode-palette" class="zone-wide">Palette de blocs</button>
+    <button id="mode-tints" class="zone-wide">Teintes de béton</button>
     <button id="mode-invite" class="zone-wide">Inviter un habitant</button>
     <button id="mode-evict" class="zone-wide">Renvoyer tout le monde</button>
     <button id="mode-cycle" class="zone-wide active">Cycle jour / nuit</button>
@@ -86,6 +91,16 @@
     </div>
     <p class="forms-hint" id="mode-hint">En construction : stock illimité,
       portée doublée, casse immédiate.</p>
+  </div>
+
+  <div id="tints" class="hidden">
+    <div class="forms-head">
+      <span>Teinte du béton</span>
+      <button id="tints-close" aria-label="Fermer">✕</button>
+    </div>
+    <div id="tints-grid"></div>
+    <p class="forms-hint">Applique la teinte au béton de l'emplacement
+      sélectionné, en gardant sa forme.</p>
   </div>
 
   <div id="palette" class="hidden">

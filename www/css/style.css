@@ -468,3 +468,20 @@ body.has-ui .slot.selected { border-color: transparent; }
 #palette-grid {
   display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; margin-top: 10px;
 }
+
+/* --------------------------- Teintes --------------------------- */
+#tints {
+  position: fixed; right: 108px; top: calc(20px + env(safe-area-inset-top));
+  z-index: 63; width: 214px;
+  background: rgba(14,18,26,.96);
+  border: 1px solid rgba(255,255,255,.12);
+  border-radius: 12px; padding: 10px; color: #e9e4d8;
+}
+#tints.hidden { display: none; }
+#tints-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.tint {
+  aspect-ratio: 1 / 1; border-radius: 6px;
+  border: 2px solid rgba(255,255,255,.18);
+}
+.tint:active { transform: scale(.92); }
+.tint.active { border-color: #ffe14d; box-shadow: 0 0 8px rgba(255,225,77,.6); }

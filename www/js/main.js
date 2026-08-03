@@ -189,10 +189,37 @@ window.__start = function () {
       flash(res.ok ? "Structure tournée" : res.reason);
       Panels.Zone.refreshClip();
     },
+    mirrorClip() {
+      const res = Build.mirrorClip("x");
+      flash(res.ok ? "Structure retournée" : res.reason);
+      Panels.Zone.refreshClip();
+    },
+    replaceIn() {
+      // Remplace le matériau visé par celui tenu en main
+      const r = player.raycast(creative ? 12 : 6);
+      if (!r) { flash("Vise le matériau à remplacer"); return; }
+      const from = world.getBlock(r.hit.x, r.hit.y, r.hit.z);
+      const stack = controls.selectedStack;
+      if (!stack) { flash("Emplacement vide"); return; }
+      const v = Blocks.VARIANT_OF[from];
+      const res = Build.replace(v ? v.base : from, stack.id);
+      flash(res.ok ? res.count + " blocs remplacés" : res.reason);
+    },
+    applyTint(i) {
+      const slot = controls.selectedSlot;
+      const stack = Inventory.get(slot);
+      if (!stack) { flash("Emplacement vide"); return; }
+      const nid = Blocks.recolor(stack.id, i);
+      if (nid === stack.id) { flash("Seul le béton se teinte"); return; }
+      Inventory.setSlot(slot, nid, stack.n);
+      controls.select(slot);
+      flash("Béton " + Blocks.TINTS[i][0]);
+    },
     refreshZone
   };
   Panels.Zone.build(buildCtx);
   Panels.Palette.build(buildCtx);
+  Panels.Tints.build(buildCtx);
 
   // Bloc effectivement posé : matériau tenu, mis à la forme choisie
   function shapedBlock() {
@@ -228,6 +255,10 @@ window.__start = function () {
   UI.tap(document.getElementById("mode-palette"), () => {
     modePanel.classList.add("hidden");
     Panels.Palette.toggle(true);
+  });
+  UI.tap(document.getElementById("mode-tints"), () => {
+    modePanel.classList.add("hidden");
+    Panels.Tints.toggle(true);
   });
   UI.tap(document.getElementById("mode-invite"), () => {
     modePanel.classList.add("hidden");

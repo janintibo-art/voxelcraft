@@ -139,7 +139,10 @@ class Chunk {
   constructor(cx, cz) {
     this.cx = cx; this.cz = cz;
     this.key = cx + "," + cz;
-    this.blocks = new Uint8Array(CHUNK.SIZE * CHUNK.SIZE * CHUNK.HEIGHT);
+    // Deux octets par bloc : au-delà de 256 identifiants, la palette de
+    // matériaux et leurs variantes de forme ne tiennent plus sur un seul.
+    // Coût : 32 Ko par chunk, soit environ 1,6 Mo pour la zone chargée.
+    this.blocks = new Uint16Array(CHUNK.SIZE * CHUNK.SIZE * CHUNK.HEIGHT);
     this.meshes = [];
     this.built = false;
     this.lights = [];      // sources lumineuses, en coordonnées locales

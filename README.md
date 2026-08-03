@@ -17,9 +17,10 @@ Moteur de voxels type Minecraft en Babylon.js, empaqueté en APK Android via Cap
 - Sous-sol : réseau de cavités en bruit 3D, filons de charbon, fer, or et
   diamant selon la profondeur, socle indestructible, obscurité croissante avec
   l'enfouissement (`worldgen.js`).
-- Formes non cubiques décrites par des volumes. Sept matériaux se déclinent en
+- Formes non cubiques décrites par des volumes. Vingt-trois matériaux se déclinent en
   dalle, dalle haute, plaque (1/8), panneau (1/4), poutre (1/16) et marche, soit
-  98 variantes engendrées automatiquement. La forme se choisit avant de poser et
+  322 variantes engendrées automatiquement. Les blocs sont stockés sur seize bits :
+  un octet plafonnait à 256 identifiants. La forme se choisit avant de poser et
   s'oriente d'après la face visée : un panneau se plaque contre le mur, une
   poutre suit l'axe de la face. Le maillage, les collisions et l'occlusion
   s'appuient tous sur la même description (`blocks.js`, `chunk.js`).
@@ -40,9 +41,14 @@ Moteur de voxels type Minecraft en Babylon.js, empaqueté en APK Android via Cap
 Mode construction (⚙) : stock illimité, portée doublée, vol libre. La palette
 donne accès à tous les blocs.
 
+Matériaux : 23 se déclinent en six formes, dont seize teintes de béton
+(⚙ → Teintes). Le remplacement change un matériau en un autre dans la zone en
+conservant formes et orientations — retoucher un mur fini ne demande pas de le
+redessiner.
+
 Copier-coller : Copier mémorise la sélection, ↻ Tourner la fait pivoter d'un
-quart de tour (panneaux, poutres et marches suivent), Coller la pose au bloc
-visé. Les cases vides de la copie laissent le décor en place.
+quart de tour (panneaux, poutres et marches suivent), ⇆ Miroir la retourne,
+Coller la pose au bloc visé. Les cases vides de la copie laissent le décor en place.
 
 Cycle jour/nuit (⚙) : quinze minutes par journée complète, avec lever et
 coucher progressifs. L'heure peut être figée ou fixée au matin, midi ou nuit.

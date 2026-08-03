@@ -66,6 +66,64 @@ const Build = (() => {
     return out;
   }
 
+  // Remplace un matériau par un autre dans la zone, sans toucher au reste.
+  // C'est l'opération la plus utile pour retoucher une construction finie :
+  // changer la couleur d'un mur sans le redessiner.
+  function replace(fromId, toId, allForms = true) {
+    if (!hasBoth()) return { ok: false, reason: "Sélectionne deux coins" };
+    const b = bounds(), s = size();
+    if (s.volume > MAX_VOLUME)
+      return { ok: false, reason: "Zone trop grande" };
+
+    const same = id => {
+      if (id === fromId) return true;
+      if (!allForms) return false;
+      // Une dalle de pierre compte comme de la pierre
+      const v = Blocks.VARIANT_OF[id];
+      return !!v && v.base === fromId;
+    };
+
+    const changes = [];
+    for (let y = b.y0; y <= b.y1; y++)
+      for (let z = b.z0; z <= b.z1; z++)
+        for (let x = b.x0; x <= b.x1; x++) {
+          const id = world.getBlock(x, y, z);
+          if (!same(id)) continue;
+          // La forme est conservée : un mur de dalles reste un mur de dalles
+          const v = Blocks.VARIANT_OF[id];
+          const nid = v && Blocks.canShape(toId)
+            ? Blocks.variant(toId, v.form, v.orient) : toId;
+          changes.push([x, y, z, nid]);
+        }
+    const before = world.setBlocks(changes);
+    if (before.length) push(before);
+    return { ok: true, count: before.length };
+  }
+
+  // Miroir du presse-papier selon l'axe est-ouest ou nord-sud
+  function mirrorClip(axis) {
+    if (!clip) return { ok: false, reason: "Rien en mémoire" };
+    const { w, d } = clip;
+    clip = {
+      w, h: clip.h, d,
+      cells: clip.cells.map(([x, y, z, id]) => axis === "x"
+        ? [w - 1 - x, y, z, mirrorBlock(id, "x")]
+        : [x, y, d - 1 - z, mirrorBlock(id, "z")])
+    };
+    return { ok: true };
+  }
+
+  // Un panneau à l'est devient un panneau à l'ouest, une marche se retourne
+  function mirrorBlock(id, axis) {
+    const v = Blocks.VARIANT_OF[id];
+    if (!v) return id;
+    if (v.form !== "panel" && v.form !== "step") return id;
+    // orientations : 0 nord, 1 est, 2 sud, 3 ouest
+    const swap = axis === "x" ? { 1: 3, 3: 1 } : { 0: 2, 2: 0 };
+    const o = swap[v.orient];
+    return o === undefined ? id : Blocks.variant(v.base, v.form, o);
+  }
+
   // Applique une opération. `id` vaut 0 pour vider.
   // Renvoie { ok, count, reason }
   function apply(mode, id) {
@@ -154,7 +212,7 @@ const Build = (() => {
 
   return {
     init, setCorner, clear, hasBoth, bounds, size, apply, undo, record, depth,
-    copy, paste, rotateClip, clipSize,
+    copy, paste, rotateClip, mirrorClip, clipSize, replace,
     MAX_VOLUME,
     get cornerA() { return cornerA; },
     get cornerB() { return cornerB; }

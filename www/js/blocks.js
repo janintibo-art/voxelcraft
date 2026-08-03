@@ -262,6 +262,27 @@ const Blocks = (() => {
     }
   };
 
+  // Un peintre par teinte : aplat franc, grain discret, coins à peine
+  // assombris pour que les arêtes restent lisibles une fois assemblées.
+  function addTintPainters() {
+    for (let i = 0; i < TINTS.length; i++) {
+      const hex = TINTS[i][1];
+      const rgb = [1, 3, 5].map(k => parseInt(hex.slice(k, k + 2), 16));
+      const shade = f => "#" + rgb.map(v =>
+        Math.max(0, Math.min(255, Math.round(v * f))).toString(16).padStart(2, "0")).join("");
+      const base = shade(1), clair = shade(1.06), sombre = shade(0.93);
+    painters[24 + i] = (p, r) => {
+        for (let y = 0; y < 16; y++)
+          for (let x = 0; x < 16; x++) {
+            const n = r();
+            p(x, y, n < 0.12 ? sombre : n > 0.9 ? clair : base);
+          }
+        for (let k = 0; k < 16; k++) { p(k, 15, sombre); p(15, k, sombre); }
+      };
+    }
+  }
+
+
   let atlasCanvas = null;
 
   // L'atlas final fait ATLAS*OUT pixels. On peint d'abord les textures
@@ -270,6 +291,7 @@ const Blocks = (() => {
   // la tuile procédurale, les emplacements laissés transparents la conservent.
   function buildAtlasCanvas() {
     if (atlasCanvas) return atlasCanvas;
+    addTintPainters();
 
     const small = document.createElement("canvas");
     small.width = small.height = ATLAS * TILE;
@@ -417,10 +439,52 @@ const Blocks = (() => {
   // Matériaux déclinables en formes
   const SHAPED = [B.STONE, B.COBBLE, B.PLANK, B.BRICK, B.GLASS, B.DIRT, B.SAND];
 
+  let nextId = 32;
+
+  // --- Béton teinté ---------------------------------------------------------
+  // Seize couleurs franches, la matière qui manquait le plus pour bâtir :
+  // tous les autres matériaux sont minéraux ou boisés.
+  const TINTS = [
+    ["blanc",      "#e4e6e4"], ["gris clair", "#a2a7a8"],
+    ["gris",       "#5d6366"], ["noir",       "#232629"],
+    ["rouge",      "#a63530"], ["orange",     "#d1701f"],
+    ["jaune",      "#e2b93a"], ["vert clair", "#7fae2e"],
+    ["vert",       "#4a7b2c"], ["cyan",       "#2b8b95"],
+    ["bleu clair", "#4a8fd4"], ["bleu",       "#31479a"],
+    ["violet",     "#7a3ba8"], ["magenta",    "#b8449f"],
+    ["rose",       "#dc8ba8"], ["marron",     "#79532f"]
+  ];
+
+  const CONCRETE = [];       // identifiants des seize blocs pleins
+  for (let i = 0; i < TINTS.length; i++) {
+    const id = nextId++;
+    const tile = 24 + i;     // emplacements libres de l'atlas
+    CONCRETE.push(id);
+    B["CONCRETE_" + i] = id;
+    T["CONCRETE_" + i] = tile;
+    FACES[id] = [tile, tile, tile];
+    NAMES[id] = "Béton " + TINTS[i][0];
+    SHAPED.push(id);
+  }
+
+  const concreteIndex = id => CONCRETE.indexOf(id);
+  const isConcrete = id => CONCRETE.includes(id) ||
+    (VARIANT_OF[id] && CONCRETE.includes(VARIANT_OF[id].base));
+
+  // Change la teinte d'un béton en conservant sa forme
+  function recolor(id, tint) {
+    const v = VARIANT_OF[id];
+    const base = v ? v.base : id;
+    const i = CONCRETE.indexOf(base);
+    if (i < 0) return id;
+    const nb = CONCRETE[tint % CONCRETE.length];
+    return v ? variant(nb, v.form, v.orient) : nb;
+  }
+
+
   const VARIANTS = {};       // base -> { forme -> id | [ids] }
   const VARIANT_OF = {};     // id -> { base, form, orient }
 
-  let nextId = 32;
   for (const base of SHAPED) {
     VARIANTS[base] = {};
     for (const f of FORMS) {
@@ -495,5 +559,6 @@ const Blocks = (() => {
   return { B, T, NAMES, FACES, isSolid, isOpaque, isLiquid, dropOf, canBreak, lightOf,
            uvRect, createAtlasTexture, iconFor, averageColor, boxFaceUV,
            SHAPES, FULL, shapeOf, isFullCube, stairsFor, stairFamily, STAIR_SETS, STAIRS_OF,
-           FORMS, VARIANTS, VARIANT_OF, variant, canShape, isGlassy, rotateY };
+           FORMS, VARIANTS, VARIANT_OF, variant, canShape, isGlassy, rotateY,
+           CONCRETE, TINTS, isConcrete, concreteIndex, recolor };
 })();

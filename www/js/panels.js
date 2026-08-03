@@ -332,6 +332,8 @@ const Panels = (() => {
       UI.tap(document.getElementById("zone-copy"), () => ctx.copy());
       UI.tap(document.getElementById("zone-paste"), () => ctx.paste());
       UI.tap(document.getElementById("zone-rotate"), () => ctx.rotateClip());
+      UI.tap(document.getElementById("zone-mirror"), () => ctx.mirrorClip());
+      UI.tap(document.getElementById("zone-replace"), () => ctx.replaceIn());
       refresh();
     }
 
@@ -368,6 +370,33 @@ const Panels = (() => {
     return { build, refresh, refreshClip, toggle, get isOpen() { return open; } };
   })();
 
+  // ------------------------------------------------------------ Teintes ----
+  const Tints = (() => {
+    let panel, ctx = null;
+
+    function build(context) {
+      ctx = context;
+      panel = document.getElementById("tints");
+      const grid = document.getElementById("tints-grid");
+      UI.tap(document.getElementById("tints-close"), () => toggle(false));
+      Blocks.TINTS.forEach(([nom, hex], i) => {
+        const el = document.createElement("button");
+        el.className = "tint";
+        el.style.background = hex;
+        el.title = nom;
+        UI.tap(el, () => ctx.applyTint(i));
+        grid.appendChild(el);
+      });
+    }
+
+    function toggle(force) {
+      panel.classList.toggle("hidden",
+        force === undefined ? !panel.classList.contains("hidden") : !force);
+    }
+
+    return { build, toggle };
+  })();
+
   // ----------------------------------------------------------- Palette ----
   const Palette = (() => {
     let panel, grid, ctx = null;
@@ -402,10 +431,10 @@ const Panels = (() => {
     Blocks.B.GRAVEL, Blocks.B.WOOD, Blocks.B.PLANK, Blocks.B.LEAVES, Blocks.B.BRICK,
     Blocks.B.GLASS, Blocks.B.COAL, Blocks.B.IRON, Blocks.B.GOLD, Blocks.B.DIAMOND,
     Blocks.B.TORCH, Blocks.B.CHEST
-  ];
+  ].concat(Blocks.CONCRETE);
 
   function build() { Bag.build(); Craft.build(); Chest.build(); }
   const anyOpen = () => Bag.isOpen || Craft.isOpen || Chest.isOpen || Palette.isOpen;
 
-  return { build, buildForms, Bag, Craft, Chest, Zone, Palette, PLACEABLE, anyOpen };
+  return { build, buildForms, Bag, Craft, Chest, Zone, Palette, Tints, PLACEABLE, anyOpen };
 })();
