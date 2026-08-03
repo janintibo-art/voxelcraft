@@ -312,8 +312,87 @@ const Panels = (() => {
            () => document.getElementById("forms").classList.add("hidden"));
   }
 
-  function build() { Bag.build(); Craft.build(); Chest.build(); }
-  const anyOpen = () => Bag.isOpen || Craft.isOpen || Chest.isOpen;
+  // -------------------------------------------------------------- Zone ----
+  const Zone = (() => {
+    let panel, info, open = false, ctx = null;
 
-  return { build, buildForms, Bag, Craft, Chest, anyOpen };
+    function build(context) {
+      ctx = context;
+      panel = document.getElementById("zone");
+      info = document.getElementById("zone-info");
+      UI.tap(document.getElementById("zone-close"), () => toggle(false));
+      UI.tap(document.getElementById("zone-a"), () => ctx.pickCorner("a"));
+      UI.tap(document.getElementById("zone-b"), () => ctx.pickCorner("b"));
+      UI.tap(document.getElementById("zone-none"), () => { Build.clear(); ctx.refreshZone(); });
+      UI.tap(document.getElementById("zone-undo"), () => ctx.undo());
+      for (const [id, mode] of [["zone-fill", "fill"], ["zone-hollow", "hollow"],
+                                ["zone-walls", "walls"], ["zone-floor", "floor"]])
+        UI.tap(document.getElementById(id), () => ctx.applyZone(mode, false));
+      UI.tap(document.getElementById("zone-clear"), () => ctx.applyZone("fill", true));
+      refresh();
+    }
+
+    function refresh() {
+      if (!info) return;
+      const s = Build.size();
+      if (!s) {
+        info.textContent = Build.cornerA || Build.cornerB
+          ? "Un seul coin posé" : "Aucune sélection";
+        return;
+      }
+      const trop = s.volume > Build.MAX_VOLUME;
+      info.textContent = `${s.w} × ${s.h} × ${s.d} — ${s.volume} cases` +
+                         (trop ? " (trop grande)" : "");
+      info.classList.toggle("warn", trop);
+    }
+
+    function toggle(force) {
+      open = force === undefined ? !open : force;
+      panel.classList.toggle("hidden", !open);
+      if (open) refresh();
+    }
+
+    return { build, refresh, toggle, get isOpen() { return open; } };
+  })();
+
+  // ----------------------------------------------------------- Palette ----
+  const Palette = (() => {
+    let panel, grid, ctx = null;
+
+    function build(context) {
+      ctx = context;
+      panel = document.getElementById("palette");
+      grid = document.getElementById("palette-grid");
+      UI.tap(document.getElementById("palette-close"), () => toggle(false));
+      for (const id of PLACEABLE) {
+        const el = document.createElement("div");
+        el.className = "islot";
+        el.style.backgroundImage = `url(${Blocks.iconFor(id)})`;
+        el.title = Blocks.NAMES[id] || "";
+        UI.tap(el, () => { ctx.pickBlock(id); toggle(false); });
+        grid.appendChild(el);
+      }
+    }
+
+    function toggle(force) {
+      panel.classList.toggle("hidden",
+        force === undefined ? !panel.classList.contains("hidden") : !force);
+    }
+
+    const isOpen = () => panel && !panel.classList.contains("hidden");
+    return { build, toggle, get isOpen() { return isOpen(); } };
+  })();
+
+  // Blocs que le joueur peut poser, dans l'ordre de la palette
+  const PLACEABLE = [
+    Blocks.B.GRASS, Blocks.B.DIRT, Blocks.B.STONE, Blocks.B.COBBLE, Blocks.B.SAND,
+    Blocks.B.GRAVEL, Blocks.B.WOOD, Blocks.B.PLANK, Blocks.B.LEAVES, Blocks.B.BRICK,
+    Blocks.B.GLASS, Blocks.B.COAL, Blocks.B.IRON, Blocks.B.GOLD, Blocks.B.DIAMOND,
+    Blocks.B.TORCH, Blocks.B.CHEST
+  ];
+
+  function build() { Bag.build(); Craft.build(); Chest.build(); }
+  const anyOpen = () => Bag.isOpen || Craft.isOpen || Chest.isOpen || Palette.isOpen;
+
+  return { build, buildForms, Bag, Craft, Chest, Zone, Palette, PLACEABLE, anyOpen };
 })();

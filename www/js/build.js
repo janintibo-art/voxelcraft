@@ -1,0 +1,111 @@
+// Outils de construction : sélection d'une zone, opérations en volume,
+// et historique permettant de revenir en arrière.
+const Build = (() => {
+  const MAX_VOLUME = 40000;    // garde-fou : au-delà, l'opération figerait le jeu
+  const MAX_UNDO = 12;
+
+  let world = null;
+  let cornerA = null, cornerB = null;
+  const history = [];          // piles d'états antérieurs, la dernière en tête
+
+  function init(w) { world = w; }
+
+  // --- Sélection -----------------------------------------------------------
+  function setCorner(which, pos) {
+    if (!pos) return false;
+    const c = { x: pos.x, y: pos.y, z: pos.z };
+    if (which === "a") cornerA = c; else cornerB = c;
+    return true;
+  }
+
+  function clear() { cornerA = cornerB = null; }
+
+  const hasBoth = () => !!(cornerA && cornerB);
+
+  function bounds() {
+    if (!hasBoth()) return null;
+    return {
+      x0: Math.min(cornerA.x, cornerB.x), x1: Math.max(cornerA.x, cornerB.x),
+      y0: Math.min(cornerA.y, cornerB.y), y1: Math.max(cornerA.y, cornerB.y),
+      z0: Math.min(cornerA.z, cornerB.z), z1: Math.max(cornerA.z, cornerB.z)
+    };
+  }
+
+  function size() {
+    const b = bounds();
+    if (!b) return null;
+    return {
+      w: b.x1 - b.x0 + 1, h: b.y1 - b.y0 + 1, d: b.z1 - b.z0 + 1,
+      get volume() { return this.w * this.h * this.d; }
+    };
+  }
+
+  // --- Opérations ----------------------------------------------------------
+  // `mode` décrit quelles cases de la boîte sont concernées :
+  //   fill   toutes
+  //   hollow uniquement les six faces (une coque)
+  //   walls  uniquement les quatre côtés verticaux
+  //   floor  uniquement la face inférieure
+  function cellsFor(mode, b) {
+    const out = [];
+    for (let y = b.y0; y <= b.y1; y++)
+      for (let z = b.z0; z <= b.z1; z++)
+        for (let x = b.x0; x <= b.x1; x++) {
+          const onX = x === b.x0 || x === b.x1;
+          const onY = y === b.y0 || y === b.y1;
+          const onZ = z === b.z0 || z === b.z1;
+          let keep;
+          switch (mode) {
+            case "hollow": keep = onX || onY || onZ; break;
+            case "walls":  keep = onX || onZ; break;
+            case "floor":  keep = y === b.y0; break;
+            default:       keep = true;
+          }
+          if (keep) out.push([x, y, z]);
+        }
+    return out;
+  }
+
+  // Applique une opération. `id` vaut 0 pour vider.
+  // Renvoie { ok, count, reason }
+  function apply(mode, id) {
+    if (!hasBoth()) return { ok: false, reason: "Sélectionne deux coins" };
+    const b = bounds();
+    const s = size();
+    if (s.volume > MAX_VOLUME)
+      return { ok: false, reason: `Zone trop grande (${s.volume} cases, ${MAX_VOLUME} au plus)` };
+
+    const cells = cellsFor(mode, b);
+    const changes = cells.map(([x, y, z]) => [x, y, z, id]);
+    const before = world.setBlocks(changes);
+    if (before.length) push(before);
+    return { ok: true, count: before.length };
+  }
+
+  // --- Historique ----------------------------------------------------------
+  function push(before) {
+    history.unshift(before);
+    if (history.length > MAX_UNDO) history.pop();
+  }
+
+  // Une pose ou une casse isolée entre aussi dans l'historique
+  function record(x, y, z, oldId) { push([[x, y, z, oldId]]); }
+
+  function undo() {
+    if (!history.length) return { ok: false, reason: "Rien à annuler" };
+    const before = history.shift();
+    // Rejouer l'état antérieur produit à son tour un état antérieur, mais on
+    // ne le réempile pas : annuler une annulation n'est pas le but ici.
+    world.setBlocks(before.map(([x, y, z, id]) => [x, y, z, id]));
+    return { ok: true, count: before.length };
+  }
+
+  const depth = () => history.length;
+
+  return {
+    init, setCorner, clear, hasBoth, bounds, size, apply, undo, record, depth,
+    MAX_VOLUME,
+    get cornerA() { return cornerA; },
+    get cornerB() { return cornerB; }
+  };
+})();

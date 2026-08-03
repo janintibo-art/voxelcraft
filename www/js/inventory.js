@@ -14,6 +14,10 @@ const Inventory = (() => {
 
   let slots = new Array(SIZE).fill(null);   // { id, n } ou null
   const listeners = [];
+  let creative = false;      // en construction, les piles ne s'épuisent pas
+
+  function setCreative(on) { creative = on; notify(); }
+  const isCreative = () => creative;
 
   const isEmpty = i => !slots[i];
   const get = i => slots[i];
@@ -50,6 +54,7 @@ const Inventory = (() => {
   }
 
   function freeSpace(id) {
+    if (creative) return STACK;
     let t = 0;
     for (const s of slots) {
       if (!s) t += STACK;
@@ -79,6 +84,7 @@ const Inventory = (() => {
   }
 
   function add(id, n = 1) {
+    if (creative) return 0;            // rien à ramasser en construction
     const left = addSilent(id, n);
     notify();
     return left;
@@ -86,6 +92,7 @@ const Inventory = (() => {
 
   // Retire n blocs quel que soit l'emplacement (utilisé par la fabrication)
   function removeTotal(id, n = 1) {
+    if (creative) return true;
     if (count(id) < n) return false;
     for (let i = SIZE - 1; i >= 0 && n > 0; i--) {
       const s = slots[i];
@@ -101,7 +108,9 @@ const Inventory = (() => {
   // Retire depuis un emplacement précis (utilisé pour poser un bloc)
   function takeFrom(i, n = 1) {
     const s = slots[i];
-    if (!s || s.n < n) return false;
+    if (!s) return false;
+    if (creative) return true;         // stock inépuisable
+    if (s.n < n) return false;
     s.n -= n;
     if (s.n <= 0) slots[i] = null;
     notify();
@@ -120,6 +129,13 @@ const Inventory = (() => {
     } else {
       slots[a] = sb; slots[b] = sa;
     }
+    notify();
+  }
+
+  // Impose un bloc dans un emplacement, sans le prendre nulle part
+  function setSlot(i, id, n) {
+    if (i < 0 || i >= SIZE) return;
+    slots[i] = id ? { id, n: n === undefined ? STACK : n } : null;
     notify();
   }
 
@@ -161,7 +177,8 @@ const Inventory = (() => {
   return {
     HOTBAR, BAG, SIZE, STACK,
     load, serialize, all, get, isEmpty, count, freeSpace,
-    add, removeTotal, takeFrom, move, sort, onChange,
+    add, removeTotal, takeFrom, move, sort, onChange, setSlot,
+    setCreative, isCreative,
     RECIPES, canCraft, craft
   };
 })();

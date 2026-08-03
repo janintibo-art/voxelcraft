@@ -35,6 +35,16 @@ Moteur de voxels type Minecraft en Babylon.js, empaqueté en APK Android via Cap
   `panels.js`). La place est limitée : un sac plein refuse le ramassage.
 - Sauvegarde : seed, blocs modifiés et position du joueur dans `localStorage`, écriture auto toutes les 3 s (`save.js`).
 
+## Construire
+
+Mode construction (⚙) : stock illimité, portée doublée, vol libre. La palette
+donne accès à tous les blocs.
+
+Outils de zone (⛶) : ⛏ pose le premier coin, ▣ le second, puis Remplir, Coque,
+Murs, Sol ou Vider s'appliquent au volume entier. Une maison de 9 × 4 × 7 se
+monte en douze gestes au lieu de deux cent dix poses. Douze opérations sont
+annulables (↶).
+
 ## Contrôles
 
 Mobile : joystick à gauche, glisser à droite pour regarder, boutons ▲ (saut), ⛏ (casser), ▣ (poser), ⚒ (fabriquer). Maintenir ⛏ ou ▣ répète l'action.

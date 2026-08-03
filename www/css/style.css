@@ -174,15 +174,7 @@ html, body {
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 
 /* Bouton de changement de vue (visible seulement si un personnage 3D est fourni) */
-#btn-view {
-  position: fixed; right: 18px; top: calc(14px + env(safe-area-inset-top));
-  width: 46px; height: 46px; border-radius: 50%;
-  border: 2px solid rgba(255,255,255,.35);
-  background: rgba(20,25,35,.32); color: #fff; font-size: 18px;
-  backdrop-filter: blur(2px);
-}
-#btn-view.hidden { display: none; }
-#btn-view.active { background: rgba(255,225,77,.35); border-color: #ffe14d; }
+
 
 /* ------------------------------------------------------------------
    Habillage fourni : n'entre en jeu que si www/assets/ui/ est présent
@@ -250,14 +242,7 @@ body.has-ui .slot.selected { border-color: transparent; }
 #craft-close { width: 46px; height: 46px; font-size: 20px; }
 
 /* --- Choix du personnage --- */
-#btn-char {
-  position: fixed; right: 18px; top: calc(68px + env(safe-area-inset-top));
-  width: 46px; height: 46px; border-radius: 50%;
-  border: 2px solid rgba(255,255,255,.35);
-  background: rgba(20,25,35,.32); color: #fff; font-size: 20px;
-  backdrop-filter: blur(2px);
-}
-#btn-char:active { background: rgba(255,255,255,.4); }
+
 
 #chars {
   position: fixed; inset: 0; z-index: 60;
@@ -294,13 +279,7 @@ body.has-ui .slot.selected { border-color: transparent; }
 #jserror[hidden] { display: none; }
 
 /* ------------------------- Inventaire ------------------------- */
-#btn-bag {
-  position: fixed; right: 18px; top: calc(122px + env(safe-area-inset-top));
-  width: 46px; height: 46px; border-radius: 50%;
-  border: 2px solid rgba(255,255,255,.35);
-  background: rgba(20,25,35,.32); color: #fff; font-size: 20px;
-  backdrop-filter: blur(2px);
-}
+
 #btn-bag:active { background: rgba(255,255,255,.4); }
 
 #bag {
@@ -393,17 +372,10 @@ body.has-ui .slot.selected { border-color: transparent; }
 #chest-inv .islot:nth-child(-n+8) { border-color: rgba(255,225,77,.4); }
 
 /* ------------------------ Choix de la forme ------------------------ */
-#btn-form {
-  position: fixed; right: 18px; top: calc(176px + env(safe-area-inset-top));
-  width: 46px; height: 46px; border-radius: 50%;
-  border: 2px solid rgba(255,255,255,.35);
-  background: rgba(20,25,35,.32); color: #fff; font-size: 20px; line-height: 1;
-  backdrop-filter: blur(2px);
-}
-#btn-form:active { background: rgba(255,255,255,.4); }
+
 
 #forms {
-  position: fixed; right: 74px; top: calc(150px + env(safe-area-inset-top));
+  position: fixed; right: 108px; top: calc(20px + env(safe-area-inset-top));
   z-index: 62; width: 190px;
   background: rgba(14,18,26,.95);
   border: 1px solid rgba(255,255,255,.12);
@@ -432,3 +404,67 @@ body.has-ui .slot.selected { border-color: transparent; }
   width: 22px; text-align: center; font-size: 16px; opacity: .85;
 }
 .forms-hint { margin-top: 8px; font-size: 11px; opacity: .45; line-height: 1.4; }
+
+/* ------------------ Outils de construction ------------------ */
+#tools {
+  position: fixed; right: 14px; top: calc(12px + env(safe-area-inset-top));
+  display: grid; grid-template-columns: 44px 44px; gap: 8px;
+  justify-items: center;
+}
+#tools button {
+  width: 44px; height: 44px; border-radius: 50%;
+  border: 2px solid rgba(255,255,255,.35);
+  background: rgba(20,25,35,.32); color: #fff;
+  font-size: 18px; line-height: 1;
+  backdrop-filter: blur(2px);
+}
+#tools button:active { background: rgba(255,255,255,.4); }
+#tools button.active { background: rgba(255,225,77,.35); border-color: #ffe14d; }
+#tools button.hidden { visibility: hidden; }
+
+#btn-fly {
+  position: fixed; right: 92px; bottom: calc(96px + env(safe-area-inset-bottom));
+  width: 56px; height: 56px; border-radius: 50%;
+  border: 2px solid rgba(255,255,255,.35);
+  background: rgba(20,25,35,.32); color: #fff; font-size: 22px;
+  backdrop-filter: blur(2px);
+}
+#btn-fly.hidden { display: none; }
+#btn-fly:active { background: rgba(255,255,255,.4); }
+
+#zone, #mode {
+  position: fixed; right: 108px; top: calc(20px + env(safe-area-inset-top));
+  z-index: 62; width: 210px;
+  background: rgba(14,18,26,.96);
+  border: 1px solid rgba(255,255,255,.12);
+  border-radius: 12px; padding: 10px;
+  color: #e9e4d8;
+}
+#zone.hidden, #mode.hidden { display: none; }
+#zone-info {
+  font-size: 12px; opacity: .7; margin-bottom: 8px; text-align: center;
+}
+#zone-info.warn { color: #e07a6a; opacity: 1; }
+.zone-actions { display: flex; gap: 6px; margin-bottom: 6px; }
+.zone-actions button, .zone-wide {
+  flex: 1; padding: 11px 4px;
+  border: 1px solid rgba(255,255,255,.12); border-radius: 8px;
+  background: rgba(255,255,255,.07); color: #e9e4d8;
+  font-family: inherit; font-size: 12px;
+}
+.zone-wide { width: 100%; margin-bottom: 6px; }
+.zone-actions button:active, .zone-wide:active { background: rgba(255,255,255,.2); }
+.zone-wide.active { border-color: #ffe14d; background: rgba(255,225,77,.16); }
+#zone-undo { background: rgba(224,122,106,.18); border-color: rgba(224,122,106,.4); }
+
+#palette {
+  position: fixed; inset: 0; z-index: 64;
+  background: rgba(14,18,26,.95);
+  display: flex; flex-direction: column;
+  padding: calc(14px + env(safe-area-inset-top)) 14px 14px;
+  color: #e9e4d8; overflow-y: auto;
+}
+#palette.hidden { display: none; }
+#palette-grid {
+  display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; margin-top: 10px;
+}

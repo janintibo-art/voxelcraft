@@ -110,7 +110,101 @@ window.__start = function () {
 
   const controls = new Controls(canvas, player);
   Effects.init(scene, camera, world);
+  Build.init(world);
   Panels.buildForms(controls);
+
+  // --- Outils de construction ---
+  let creative = false;
+
+  // Boîte matérialisant la zone sélectionnée
+  const zoneBox = BABYLON.MeshBuilder.CreateBox("zone", { size: 1 }, scene);
+  const zoneMat = new BABYLON.StandardMaterial("zoneMat", scene);
+  zoneMat.emissiveColor = new BABYLON.Color3(1, 0.86, 0.3);
+  zoneMat.diffuseColor = new BABYLON.Color3(0, 0, 0);
+  zoneMat.specularColor = new BABYLON.Color3(0, 0, 0);
+  zoneMat.alpha = 0.18;
+  zoneMat.backFaceCulling = false;
+  zoneBox.material = zoneMat;
+  zoneBox.isPickable = false;
+  zoneBox.applyFog = false;
+  zoneBox.setEnabled(false);
+
+  function refreshZone() {
+    const b = Build.bounds();
+    Panels.Zone.refresh();
+    if (!b) { zoneBox.setEnabled(false); return; }
+    zoneBox.setEnabled(true);
+    zoneBox.scaling.set(b.x1 - b.x0 + 1, b.y1 - b.y0 + 1, b.z1 - b.z0 + 1);
+    zoneBox.position.set((b.x0 + b.x1) / 2 + 0.5, (b.y0 + b.y1) / 2 + 0.5,
+                         (b.z0 + b.z1) / 2 + 0.5);
+  }
+
+  const buildCtx = {
+    pickCorner(which) {
+      const r = player.raycast(creative ? 12 : 6);
+      if (!r) { flash("Vise un bloc"); return; }
+      Build.setCorner(which, r.hit);
+      refreshZone();
+      buzz(12);
+    },
+    applyZone(mode, empty) {
+      const id = empty ? Blocks.B.AIR : shapedBlock();
+      if (!empty && !id) { flash("Emplacement vide"); return; }
+      const res = Build.apply(mode, id);
+      if (!res.ok) { flash(res.reason); return; }
+      flash(res.count + " blocs");
+      buzz(20);
+    },
+    undo() {
+      const res = Build.undo();
+      flash(res.ok ? "Annulé (" + res.count + " blocs)" : res.reason);
+      refreshZone();
+    },
+    pickBlock(id) {
+      Inventory.setSlot(controls.selectedSlot, id, creative ? 64 : 1);
+    },
+    refreshZone
+  };
+  Panels.Zone.build(buildCtx);
+  Panels.Palette.build(buildCtx);
+
+  // Bloc effectivement posé : matériau tenu, mis à la forme choisie
+  function shapedBlock() {
+    const stack = controls.selectedStack;
+    if (!stack) return 0;
+    const form = controls.form;
+    if (form !== "full" && Blocks.canShape(stack.id))
+      return Blocks.variant(stack.id, form, 0);
+    return stack.id;
+  }
+
+  function setCreative(on) {
+    creative = on;
+    Inventory.setCreative(on);
+    player.setFlying(on && flyWanted);
+    document.getElementById("mode-creative").classList.toggle("active", on);
+    document.getElementById("btn-fly").classList.toggle("hidden", !on);
+    flash(on ? "Mode construction" : "Mode survie");
+  }
+  let flyWanted = false;
+  function setFly(on) {
+    flyWanted = on;
+    player.setFlying(creative && on);
+    document.getElementById("mode-fly").classList.toggle("active", player.flying);
+  }
+
+  const modePanel = document.getElementById("mode");
+  UI.tap(document.getElementById("btn-zone"), () => Panels.Zone.toggle());
+  UI.tap(document.getElementById("btn-mode"), () => modePanel.classList.toggle("hidden"));
+  UI.tap(document.getElementById("mode-close"), () => modePanel.classList.add("hidden"));
+  UI.tap(document.getElementById("mode-creative"), () => setCreative(!creative));
+  UI.tap(document.getElementById("mode-fly"), () => setFly(!flyWanted));
+  UI.tap(document.getElementById("mode-palette"), () => {
+    modePanel.classList.add("hidden");
+    Panels.Palette.toggle(true);
+  });
+  UI.hold(document.getElementById("btn-fly"),
+          () => player.sinking = true, () => player.sinking = false);
   controls.onSelect = id => Effects.setHandBlock(id, world.mats.solid);
   controls.select(6); // planches
 
@@ -181,7 +275,8 @@ window.__start = function () {
   const buzz = ms => navigator.vibrate && navigator.vibrate(ms);
 
   function doBreak() {
-    const r = player.raycast();
+    if (Panels.Zone.isOpen) { buildCtx.pickCorner("a"); return; }
+    const r = player.raycast(creative ? 12 : 6);
     if (!r) return;
     const id = world.getBlock(r.hit.x, r.hit.y, r.hit.z);
     if (id === Blocks.B.AIR) return;
@@ -193,6 +288,7 @@ window.__start = function () {
     const drop = Blocks.dropOf(id);
     if (Inventory.freeSpace(drop) < 1) { flash("Inventaire plein"); return; }
     if (world.setBlock(r.hit.x, r.hit.y, r.hit.z, Blocks.B.AIR)) {
+      Build.record(r.hit.x, r.hit.y, r.hit.z, id);
       Inventory.add(drop, 1);
       Effects.blockBurst(r.hit.x, r.hit.y, r.hit.z, id);
       Effects.swing();
@@ -227,8 +323,9 @@ window.__start = function () {
   }
 
   function doPlace() {
+    if (Panels.Zone.isOpen) { buildCtx.pickCorner("b"); return; }
     // Viser un coffre l'ouvre au lieu de poser
-    const aimAt = player.raycast();
+    const aimAt = player.raycast(creative ? 12 : 6);
     if (aimAt) {
       const t = world.getBlock(aimAt.hit.x, aimAt.hit.y, aimAt.hit.z);
       if (t === Blocks.B.CHEST) {
@@ -239,7 +336,7 @@ window.__start = function () {
     }
     const stack = controls.selectedStack;
     if (!stack) { flash("Emplacement vide"); return; }
-    const r = player.raycast();
+    const r = player.raycast(creative ? 12 : 6);
     if (!r) { flash("Vise un bloc"); return; }
     const p = r.prev;
     // La forme choisie s'oriente d'après la face touchée : un panneau se colle
@@ -261,6 +358,7 @@ window.__start = function () {
       flash("Tu es sur cet emplacement"); return;
     }
     if (world.setBlock(p.x, p.y, p.z, id)) {
+      Build.record(p.x, p.y, p.z, at);
       Inventory.takeFrom(controls.selectedSlot, 1); Effects.swing(); buzz(10);
     } else {
       flash("Hors de la zone chargée");
@@ -315,7 +413,7 @@ window.__start = function () {
     Effects.update(dt, player, controls.input);
 
     // Bloc visé
-    const aim = player.raycast();
+    const aim = player.raycast(creative ? 12 : 6);
     if (aim) {
       highlight.setEnabled(true);
       highlight.position.set(aim.hit.x - 0.002, aim.hit.y - 0.002, aim.hit.z - 0.002);

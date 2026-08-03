@@ -23,10 +23,63 @@
     <button id="btn-break" aria-label="Casser">⛏</button>
     <button id="btn-place" aria-label="Poser">▣</button>
   </div>
-  <button id="btn-view" class="hidden" aria-label="Changer de vue">👁</button>
-  <button id="btn-char" aria-label="Choisir un personnage">☺</button>
-  <button id="btn-bag" aria-label="Inventaire">▤</button>
-  <button id="btn-form" aria-label="Forme du bloc">■</button>
+  <button id="btn-fly" class="hidden" aria-label="Descendre">▼</button>
+  <div id="tools">
+    <button id="btn-view" class="hidden" aria-label="Changer de vue">👁</button>
+    <button id="btn-char" aria-label="Choisir un personnage">☺</button>
+    <button id="btn-bag" aria-label="Inventaire">▤</button>
+    <button id="btn-form" aria-label="Forme du bloc">■</button>
+    <button id="btn-zone" aria-label="Outils de zone">⛶</button>
+    <button id="btn-mode" aria-label="Réglages">⚙</button>
+  </div>
+
+  <div id="zone" class="hidden">
+    <div class="forms-head">
+      <span>Zone</span>
+      <button id="zone-close" aria-label="Fermer">✕</button>
+    </div>
+    <p id="zone-info">Aucune sélection</p>
+    <div class="zone-actions">
+      <button id="zone-a">Coin 1</button>
+      <button id="zone-b">Coin 2</button>
+    </div>
+    <div class="zone-actions">
+      <button id="zone-fill">Remplir</button>
+      <button id="zone-hollow">Coque</button>
+    </div>
+    <div class="zone-actions">
+      <button id="zone-walls">Murs</button>
+      <button id="zone-floor">Sol</button>
+    </div>
+    <div class="zone-actions">
+      <button id="zone-clear">Vider</button>
+      <button id="zone-none">Effacer sél.</button>
+    </div>
+    <button id="zone-undo" class="zone-wide">↶ Annuler</button>
+    <p class="forms-hint">⛏ pose le coin 1, ▣ le coin 2 quand ce panneau est
+      ouvert. Les formes suivent le bloc sélectionné.</p>
+  </div>
+
+  <div id="mode" class="hidden">
+    <div class="forms-head">
+      <span>Réglages</span>
+      <button id="mode-close" aria-label="Fermer">✕</button>
+    </div>
+    <button id="mode-creative" class="zone-wide">Mode construction</button>
+    <button id="mode-fly" class="zone-wide">Vol</button>
+    <button id="mode-palette" class="zone-wide">Palette de blocs</button>
+    <p class="forms-hint" id="mode-hint">En construction : stock illimité,
+      portée doublée, casse immédiate.</p>
+  </div>
+
+  <div id="palette" class="hidden">
+    <div class="craft-head">
+      <h2>Palette</h2>
+      <button id="palette-close" aria-label="Fermer">✕</button>
+    </div>
+    <p class="forms-hint">Le bloc choisi remplit l'emplacement sélectionné.</p>
+    <div id="palette-grid"></div>
+  </div>
 
   <div id="forms" class="hidden">
     <div class="forms-head">
@@ -151,6 +204,7 @@
   <script src="js/blocks.js"></script>
   <script src="js/save.js"></script>
   <script src="js/inventory.js"></script>
+  <script src="js/build.js"></script>
   <script src="js/chests.js"></script>
   <script src="js/panels.js"></script>
   <script src="js/worldgen.js"></script>

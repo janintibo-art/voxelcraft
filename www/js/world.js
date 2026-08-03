@@ -52,6 +52,53 @@ class World {
 
   isSolidAt(x, y, z) { return Blocks.isSolid(this.getBlock(x, y, z)); }
 
+  // Applique un lot de modifications d'un seul tenant.
+  //
+  // Passer par setBlock pour chaque case reconstruirait le maillage du chunk
+  // à chaque bloc : remplir une zone de mille cases coûterait mille maillages.
+  // Ici on écrit d'abord tout, puis on remaille chaque chunk touché une fois.
+  // Renvoie l'état antérieur, de quoi annuler l'opération.
+  setBlocks(changes) {
+    const dirty = new Set();
+    const before = [];
+    let lightChanged = false;
+
+    for (const [x, y, z, id] of changes) {
+      if (y < 0 || y >= CHUNK.HEIGHT) continue;
+      const cx = Math.floor(x / CHUNK.SIZE), cz = Math.floor(z / CHUNK.SIZE);
+      const chunk = this.chunks.get(this.key(cx, cz));
+      if (!chunk) continue;
+      const lx = x - cx * CHUNK.SIZE, lz = z - cz * CHUNK.SIZE;
+      const old = chunk.get(lx, y, lz);
+      if (old === id) continue;
+
+      before.push([x, y, z, old]);
+      chunk.set(lx, y, lz, id);
+      Save.setEdit(chunk.key, Chunk.index(lx, y, lz), id);
+      if (Blocks.lightOf(old) !== Blocks.lightOf(id)) lightChanged = true;
+
+      dirty.add(chunk);
+      if (lx === 0) this._addChunk(dirty, cx - 1, cz);
+      if (lx === CHUNK.SIZE - 1) this._addChunk(dirty, cx + 1, cz);
+      if (lz === 0) this._addChunk(dirty, cx, cz - 1);
+      if (lz === CHUNK.SIZE - 1) this._addChunk(dirty, cx, cz + 1);
+    }
+
+    for (const c of dirty) c.scanLights();
+
+    if (lightChanged) {
+      // La lumière déborde des frontières : on élargit aux chunks à portée
+      const span = Math.ceil(LIGHT_PAD / CHUNK.SIZE);
+      for (const c of [...dirty])
+        for (let dz = -span; dz <= span; dz++)
+          for (let dx = -span; dx <= span; dx++)
+            this._addChunk(dirty, c.cx + dx, c.cz + dz);
+    }
+
+    for (const c of dirty) c.buildMesh(this.scene, this, this.mats);
+    return before;
+  }
+
   setBlock(x, y, z, id) {
     if (y < 0 || y >= CHUNK.HEIGHT) return false;
     const cx = Math.floor(x / CHUNK.SIZE), cz = Math.floor(z / CHUNK.SIZE);

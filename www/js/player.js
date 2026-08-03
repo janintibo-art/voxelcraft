@@ -14,6 +14,10 @@ class Player {
     this.JUMP = 8.2;
     this.GRAVITY = -23;
     this.STEP = 0.62;      // hauteur franchissable sans sauter
+    this.flying = false;   // vol libre, réservé au mode construction
+    this.FLY_SPEED = 9;
+    this.FLY_RISE = 6.5;
+    this.sinking = false;  // demande de descente
   }
 
   // Cherche un point d'apparition sûr : sol solide, deux blocs d'air au-dessus,
@@ -97,6 +101,9 @@ class Player {
 
   update(dt, input) {
     dt = Math.min(dt, 0.05);
+
+    if (this.flying) { this.updateFlight(dt, input); return; }
+
     const water = this.inWater();
 
     // Direction de déplacement (relative au regard, sur le plan XZ)
@@ -146,6 +153,32 @@ class Player {
 
     // Filet de sécurité : chute hors du monde
     if (this.pos.y < -10) this.spawn();
+  }
+
+  // Vol libre : aucune gravité, on traverse quand même pas les murs, et le
+  // regard commande la montée pour pouvoir survoler un chantier.
+  updateFlight(dt, input) {
+    const sin = Math.sin(this.yaw), cos = Math.cos(this.yaw);
+    const mx = input.moveX * cos + input.moveY * sin;
+    const mz = -input.moveX * sin + input.moveY * cos;
+    this.vel.set(mx * this.FLY_SPEED, 0, mz * this.FLY_SPEED);
+    if (input.jump) this.vel.y = this.FLY_RISE;
+    else if (this.sinking) this.vel.y = -this.FLY_RISE;
+
+    const step = (nx, ny, nz) => {
+      if (!this.collides(nx, ny, nz)) { this.pos.set(nx, ny, nz); return true; }
+      return false;
+    };
+    step(this.pos.x + this.vel.x * dt, this.pos.y, this.pos.z);
+    step(this.pos.x, this.pos.y, this.pos.z + this.vel.z * dt);
+    step(this.pos.x, this.pos.y + this.vel.y * dt, this.pos.z);
+    this.vel.y = 0;
+    this.onGround = false;
+  }
+
+  setFlying(on) {
+    this.flying = on;
+    this.vel.set(0, 0, 0);
   }
 
   // Raycast voxel (algorithme DDA d'Amanatides & Woo).
