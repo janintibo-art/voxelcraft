@@ -96,6 +96,8 @@ class World {
     }
 
     for (const c of dirty) c.buildMesh(this.scene, this, this.mats);
+    // Un bloc retiré peut priver de support ce qui reposait dessus
+    if (typeof Falling !== "undefined") Falling.notifyAll(before);
     return before;
   }
 
@@ -130,6 +132,7 @@ class World {
       if (lz === CHUNK.SIZE - 1) this._addChunk(dirty, cx, cz + 1);
     }
     for (const c of dirty) c.buildMesh(this.scene, this, this.mats);
+    if (typeof Falling !== "undefined") Falling.notify(x, y, z);
     return true;
   }
 

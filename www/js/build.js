@@ -190,6 +190,9 @@ const Build = (() => {
 
   const clipSize = () => clip ? { w: clip.w, h: clip.h, d: clip.d } : null;
 
+  // Charge un modèle tout fait dans le presse-papier
+  function setClip(c) { clip = c; }
+
   // --- Historique ----------------------------------------------------------
   function push(before) {
     history.unshift(before);
@@ -212,7 +215,7 @@ const Build = (() => {
 
   return {
     init, setCorner, clear, hasBoth, bounds, size, apply, undo, record, depth,
-    copy, paste, rotateClip, mirrorClip, clipSize, replace,
+    copy, paste, rotateClip, mirrorClip, clipSize, setClip, replace,
     MAX_VOLUME,
     get cornerA() { return cornerA; },
     get cornerB() { return cornerB; }

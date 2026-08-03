@@ -125,6 +125,7 @@ window.__start = function () {
     box.hidden = !msg;
     if (msg) box.textContent = msg;
   });
+  Falling.init(world);
   Homes.init(world);
   Homes.attachScene(scene);
   Homes.load(saved.homes);
@@ -227,6 +228,31 @@ window.__start = function () {
   Panels.Zone.build(buildCtx);
   Panels.Palette.build(buildCtx);
   Panels.Tints.build(buildCtx);
+
+  // Modèles tout faits : bâtis dans le matériau tenu, chargés en mémoire
+  const modelsPanel = document.getElementById("models");
+  const modelsList = document.getElementById("models-list");
+  for (const m of Structures.MODELS) {
+    const row = document.createElement("button");
+    row.className = "model-row";
+    row.innerHTML = `${m.name}<span>${m.size}</span>`;
+    UI.tap(row, () => {
+      const stack = controls.selectedStack;
+      const mat = stack ? stack.id : Blocks.B.COBBLE;
+      const base = Blocks.VARIANT_OF[mat] ? Blocks.VARIANT_OF[mat].base : mat;
+      Build.setClip(Structures.toClip(m, base));
+      Panels.Zone.refreshClip();
+      modelsPanel.classList.add("hidden");
+      flash(m.name + " en mémoire — vise et colle");
+      Sound.pick();
+    });
+    modelsList.appendChild(row);
+  }
+  UI.tap(document.getElementById("zone-models"), () => {
+    modelsPanel.classList.remove("hidden");
+  });
+  UI.tap(document.getElementById("models-close"),
+         () => modelsPanel.classList.add("hidden"));
 
   // Bloc effectivement posé : matériau tenu, mis à la forme choisie
   function shapedBlock() {
@@ -597,6 +623,7 @@ window.__start = function () {
     world.update(player.pos);
 
     DayNight.update(dt);
+    Falling.update();
     Homes.update(dt);
     Homes.render(player.pos);
     Character.update(player, controls.input, world);

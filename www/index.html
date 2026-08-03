@@ -68,6 +68,7 @@
       <button id="zone-replace">Remplacer</button>
       <button id="zone-undo">↶ Annuler</button>
     </div>
+    <button id="zone-models" class="zone-wide">Modèles tout faits</button>
     <p id="zone-clip" class="forms-hint"></p>
     <p class="forms-hint">⛏ pose le coin 1, ▣ le coin 2 quand ce panneau est
       ouvert. Les formes suivent le bloc sélectionné.</p>
@@ -110,6 +111,16 @@
     <div id="tints-grid"></div>
     <p class="forms-hint">Applique la teinte au béton de l'emplacement
       sélectionné, en gardant sa forme.</p>
+  </div>
+
+  <div id="models" class="hidden">
+    <div class="craft-head">
+      <h2>Modèles</h2>
+      <button id="models-close" aria-label="Fermer">✕</button>
+    </div>
+    <p class="forms-hint">Le modèle est bâti dans le matériau que tu tiens,
+      puis chargé en mémoire : tourne-le si besoin, et colle.</p>
+    <div id="models-list"></div>
   </div>
 
   <div id="worlds" class="hidden">
@@ -265,6 +276,8 @@
   <script src="js/save.js"></script>
   <script src="js/inventory.js"></script>
   <script src="js/build.js"></script>
+  <script src="js/structures.js"></script>
+  <script src="js/falling.js"></script>
   <script src="js/daynight.js"></script>
   <script src="js/chests.js"></script>
   <script src="js/panels.js"></script>

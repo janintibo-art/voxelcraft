@@ -14,6 +14,11 @@ Moteur de voxels type Minecraft en Babylon.js, empaqueté en APK Android via Cap
 - Mouvement : balancement de marche, amorti d'atterrissage, bloc tenu en main qui
   se balance, éclats projetés à la casse, nuages et surface d'eau animés (`effects.js`).
 - 11 blocs avec textures pixel-art dessinées par code, dont verre et eau translucides (`blocks.js`).
+- Sable et gravier tombent quand rien ne les soutient (`falling.js`). Les
+  déplacements sont regroupés par image : un mur de 200 blocs s'effondre en
+  14 images, avec au plus 96 déplacements chacune.
+- Habitants : déplacement par recherche de chemin A* sur les cases praticables
+  du logis, avec montée et descente d'une marche (`homes.js`).
 - Sous-sol : réseau de cavités en bruit 3D, filons de charbon, fer, or et
   diamant selon la profondeur, socle indestructible, obscurité croissante avec
   l'enfouissement (`worldgen.js`).
@@ -55,6 +60,10 @@ Matériaux : 23 se déclinent en six formes, dont seize teintes de béton
 (⚙ → Teintes). Le remplacement change un matériau en un autre dans la zone en
 conservant formes et orientations — retoucher un mur fini ne demande pas de le
 redessiner.
+
+Modèles tout faits (⛶ → Modèles) : arbre, arche, colonne, toit à deux pentes,
+escalier en colimaçon, muret, fontaine, cabane. Chacun est engendré dans le
+matériau tenu en main, puis chargé en mémoire comme une copie ordinaire.
 
 Copier-coller : Copier mémorise la sélection, ↻ Tourner la fait pivoter d'un
 quart de tour (panneaux, poutres et marches suivent), ⇆ Miroir la retourne,

@@ -57,10 +57,12 @@ const Homes = (() => {
     return cells.length >= MIN_ROOM ? cells : null;
   }
 
-  // Y a-t-il un toit au-dessus de cette case ?
+  // Y a-t-il un toit au-dessus de cette case ? Une dalle ou une marche abrite
+  // aussi bien qu'un bloc plein : n'accepter que les cubes pleins reviendrait
+  // à refuser toute maison au toit en pente.
   function openToSky(x, y, z) {
     for (let k = y + 1; k < CHUNK.HEIGHT; k++)
-      if (Blocks.isOpaque(world.getBlock(x, k, z))) return false;
+      if (Blocks.isSolid(world.getBlock(x, k, z))) return false;
     return true;
   }
 
@@ -80,11 +82,12 @@ const Homes = (() => {
     const s = spots[Math.floor(Math.random() * spots.length)];
     const npc = {
       key: "npc" + Date.now() + Math.floor(Math.random() * 1000),
+      walkSet: new Set(spots.map(c => c.join(","))),
       model: modelId,
       home: spots.map(c => c.slice()),
       pos: new BABYLON.Vector3(s[0] + 0.5, s[1], s[2] + 0.5),
       yaw: Math.random() * Math.PI * 2,
-      target: null,
+      path: null,
       wait: 1 + Math.random() * 3,
       node: null, anims: null
     };
@@ -99,42 +102,97 @@ const Homes = (() => {
     save();
   }
 
-  // Déplacement : un point du logis à la fois, en marchant droit dessus.
-  // Pas de recherche de chemin : dans une pièce, aller tout droit suffit, et
-  // le mouvement s'interrompt si un obstacle apparaît.
+  // Recherche de chemin A* sur les cases praticables du logis.
+  // Marcher droit vers le but suffisait dans une pièce vide, mais le moindre
+  // meuble bloquait l'habitant : il choisissait une autre destination et
+  // restait planté devant l'obstacle.
+  function pathFind(npc, from, to) {
+    const okSet = npc.walkSet;
+    if (!okSet) return null;
+    const k = (x, y, z) => x + "," + y + "," + z;
+    const start = k(from[0], from[1], from[2]);
+    const goal = k(to[0], to[1], to[2]);
+    if (start === goal) return [];
+    if (!okSet.has(goal)) return null;
+
+    const h = (a, b) => Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]) + Math.abs(a[2] - b[2]);
+    const open = [[h(from, to), 0, from, null]];
+    const came = new Map([[start, null]]);
+    const cost = new Map([[start, 0]]);
+    const STEPS = [[1, 0, 0], [-1, 0, 0], [0, 0, 1], [0, 0, -1]];
+    let tours = 0;
+
+    while (open.length && tours++ < 2000) {
+      // Extraire le meilleur candidat par simple balayage : retrier la liste
+      // entière à chaque étape coûte bien plus cher.
+      let best = 0;
+      for (let i = 1; i < open.length; i++)
+        if (open[i][0] < open[best][0]) best = i;
+      const [, g, cur] = open[best];
+      open[best] = open[open.length - 1];
+      open.pop();
+      const ck = k(cur[0], cur[1], cur[2]);
+      if (ck === goal) break;
+
+      for (const s of STEPS)
+        for (const dy of [0, 1, -1]) {          // même niveau, une marche, une descente
+          const n = [cur[0] + s[0], cur[1] + dy, cur[2] + s[2]];
+          const nk = k(n[0], n[1], n[2]);
+          if (!okSet.has(nk)) continue;
+          const ng = g + 1 + (dy ? 0.4 : 0);     // les dénivelés coûtent un peu plus
+          if (cost.has(nk) && cost.get(nk) <= ng) continue;
+          cost.set(nk, ng);
+          came.set(nk, ck);
+          open.push([ng + h(n, to), ng, n, ck]);
+        }
+    }
+
+    if (!came.has(goal)) return null;
+    const path = [];
+    let node = goal;
+    while (node && node !== start) {
+      const [x, y, z] = node.split(",").map(Number);
+      path.unshift([x, y, z]);
+      node = came.get(node);
+    }
+    return path;
+  }
+
+  // Déplacement : l'habitant suit le chemin calculé, case par case.
   function update(dt) {
     for (const n of npcs) {
-      if (!n.target) {
+      if (!n.walkSet) n.walkSet = new Set(n.home.map(c => c.join(",")));
+
+      if (!n.path || !n.path.length) {
         n.wait -= dt;
-        if (n.wait > 0) { n.moving = false; continue; }
+        n.moving = false;
+        if (n.wait > 0) continue;
         const spot = n.home[Math.floor(Math.random() * n.home.length)];
-        n.target = new BABYLON.Vector3(spot[0] + 0.5, spot[1], spot[2] + 0.5);
+        const from = [Math.floor(n.pos.x), Math.round(n.pos.y), Math.floor(n.pos.z)];
+        n.path = pathFind(n, from, spot);
+        if (!n.path || !n.path.length) {
+          n.path = null;
+          n.wait = 1 + Math.random() * 2;
+          continue;
+        }
       }
 
-      const dx = n.target.x - n.pos.x, dz = n.target.z - n.pos.z;
+      const [tx, ty, tz] = n.path[0];
+      const cible = { x: tx + 0.5, y: ty, z: tz + 0.5 };
+      const dx = cible.x - n.pos.x, dz = cible.z - n.pos.z;
       const dist = Math.hypot(dx, dz);
-      if (dist < 0.18) {
-        n.target = null;
-        n.wait = 1 + Math.random() * 4;
-        n.moving = false;
+
+      if (dist < 0.12) {
+        n.pos.x = cible.x; n.pos.z = cible.z; n.pos.y = cible.y;
+        n.path.shift();
+        if (!n.path.length) { n.path = null; n.wait = 1 + Math.random() * 4; }
         continue;
       }
 
-      const speed = 1.5;
-      const nx = n.pos.x + (dx / dist) * speed * dt;
-      const nz = n.pos.z + (dz / dist) * speed * dt;
-      const fx = Math.floor(nx), fz = Math.floor(nz);
-      const fy = Math.floor(n.pos.y);
-      if (free(fx, fy, fz) && free(fx, fy + 1, fz)) {
-        n.pos.x = nx; n.pos.z = nz;
-        // Suit le relief du sol dans la limite d'une marche
-        if (!Blocks.isSolid(world.getBlock(fx, fy - 1, fz)) &&
-            Blocks.isSolid(world.getBlock(fx, fy - 2, fz))) n.pos.y -= 1;
-        else if (Blocks.isSolid(world.getBlock(fx, fy, fz))) n.pos.y += 1;
-      } else {
-        n.target = null;             // obstacle : on choisira un autre but
-        n.wait = 0.5;
-      }
+      const speed = 1.6;
+      n.pos.x += (dx / dist) * speed * dt;
+      n.pos.z += (dz / dist) * speed * dt;
+      n.pos.y += (cible.y - n.pos.y) * Math.min(1, dt * 6);   // dénivelé adouci
       n.yaw = Math.atan2(dx, dz);
       n.moving = true;
     }
@@ -228,8 +286,9 @@ const Homes = (() => {
     for (const d of data.slice(0, MAX_NPC)) {
       npcs.push({
         key: d.key, model: d.model, home: d.home || [],
+        walkSet: new Set((d.home || []).map(c => c.join(","))),
         pos: new BABYLON.Vector3(d.pos[0], d.pos[1], d.pos[2]),
-        yaw: 0, target: null, wait: Math.random() * 3,
+        yaw: 0, path: null, wait: Math.random() * 3,
         node: null, anims: null
       });
     }
