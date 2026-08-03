@@ -14,7 +14,10 @@ Moteur de voxels type Minecraft en Babylon.js, empaqueté en APK Android via Cap
 - Mouvement : balancement de marche, amorti d'atterrissage, bloc tenu en main qui
   se balance, éclats projetés à la casse, nuages et surface d'eau animés (`effects.js`).
 - 11 blocs avec textures pixel-art dessinées par code, dont verre et eau translucides (`blocks.js`).
-- Casser/poser par raycast voxel DDA, bloc visé surligné, inventaire et fabrication (`inventory.js`).
+- Casser/poser par raycast voxel DDA, bloc visé surligné.
+- Inventaire à 32 emplacements (8 en barre d'action, 24 en sac), piles de 64,
+  déplacement en deux touches, rangement automatique, 6 recettes (`inventory.js`,
+  `panels.js`). La place est limitée : un sac plein refuse le ramassage.
 - Sauvegarde : seed, blocs modifiés et position du joueur dans `localStorage`, écriture auto toutes les 3 s (`save.js`).
 
 ## Contrôles

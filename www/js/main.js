@@ -103,10 +103,10 @@ window.__start = function () {
   }
 
   // Inventaire : petit stock de départ pour pouvoir construire tout de suite
-  Inventory.set(saved.inv || {
-    [Blocks.B.PLANK]: 32, [Blocks.B.COBBLE]: 16, [Blocks.B.SAND]: 8
-  });
-  CraftUI.build();
+  Inventory.load(saved.slots || saved.inv || [
+    [Blocks.B.PLANK, 32], [Blocks.B.COBBLE, 16], [Blocks.B.SAND, 8]
+  ]);
+  Panels.build();
 
   const controls = new Controls(canvas, player);
   Effects.init(scene, camera, world);
@@ -184,8 +184,10 @@ window.__start = function () {
     if (!r) return;
     const id = world.getBlock(r.hit.x, r.hit.y, r.hit.z);
     if (id === Blocks.B.AIR) return;
+    const drop = Blocks.dropOf(id);
+    if (Inventory.freeSpace(drop) < 1) { flash("Inventaire plein"); return; }
     if (world.setBlock(r.hit.x, r.hit.y, r.hit.z, Blocks.B.AIR)) {
-      Inventory.add(Blocks.dropOf(id), 1);
+      Inventory.add(drop, 1);
       Effects.blockBurst(r.hit.x, r.hit.y, r.hit.z, id);
       Effects.swing();
       Character.swing();
@@ -194,15 +196,16 @@ window.__start = function () {
   }
 
   function doPlace() {
+    const stack = controls.selectedStack;
+    if (!stack) { flash("Emplacement vide"); return; }
     const r = player.raycast();
     if (!r) { flash("Vise un bloc"); return; }
-    const p = r.prev, id = controls.selectedBlock;
-    if (Inventory.count(id) <= 0) { flash("Plus de " + Blocks.NAMES[id]); return; }
+    const p = r.prev, id = stack.id;
     const at = world.getBlock(p.x, p.y, p.z);
     if (at !== Blocks.B.AIR && at !== Blocks.B.WATER) { flash("Emplacement occupé"); return; }
     if (player.overlapsPlayer(p.x, p.y, p.z)) { flash("Tu es sur cet emplacement"); return; }
     if (world.setBlock(p.x, p.y, p.z, id)) {
-      Inventory.take(id, 1); Effects.swing(); buzz(10);
+      Inventory.takeFrom(controls.selectedSlot, 1); Effects.swing(); buzz(10);
     } else {
       flash("Hors de la zone chargée");
     }
@@ -234,7 +237,7 @@ window.__start = function () {
   engine.runRenderLoop(() => {
     const dt = engine.getDeltaTime() / 1000;
 
-    player.update(dt, CraftUI.isOpen ? { moveX: 0, moveY: 0, jump: false } : controls.input);
+    player.update(dt, Panels.anyOpen() ? { moveX: 0, moveY: 0, jump: false } : controls.input);
     world.update(player.pos);
 
     Character.update(player, controls.input, world);

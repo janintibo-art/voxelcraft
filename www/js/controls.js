@@ -10,10 +10,6 @@ class Controls {
     this.onPlace = null;
     this.selected = 0;
 
-    this.hotbarBlocks = [
-      Blocks.B.GRASS, Blocks.B.DIRT, Blocks.B.STONE, Blocks.B.COBBLE, Blocks.B.SAND,
-      Blocks.B.WOOD, Blocks.B.PLANK, Blocks.B.LEAVES, Blocks.B.BRICK, Blocks.B.GLASS
-    ];
 
     this._joystick();
     this._look(canvas);
@@ -22,10 +18,16 @@ class Controls {
     this._keyboard(canvas);
   }
 
-  get selectedBlock() { return this.hotbarBlocks[this.selected]; }
+  // L'emplacement sélectionné dans la barre du bas, et ce qu'il contient
+  get selectedSlot() { return this.selected; }
+  get selectedStack() { return Inventory.get(this.selected); }
+  get selectedBlock() {
+    const s = Inventory.get(this.selected);
+    return s ? s.id : 0;
+  }
 
   select(i) {
-    this.selected = Math.max(0, Math.min(this.hotbarBlocks.length - 1, i));
+    this.selected = Math.max(0, Math.min(Inventory.HOTBAR - 1, i));
     const bar = document.getElementById("hotbar");
     [...bar.children].forEach((s, j) => s.classList.toggle("selected", j === this.selected));
     bar.children[this.selected].scrollIntoView({ block: "nearest", inline: "center" });
@@ -105,25 +107,25 @@ class Controls {
     UI.hold(el("btn-jump"),  () => this.input.jump = true, () => this.input.jump = false);
     UI.hold(el("btn-break"), () => this.breaking = true,   () => this.breaking = false);
     UI.hold(el("btn-place"), () => this.placing = true,    () => this.placing = false);
-    UI.tap(el("btn-craft"), () => CraftUI.toggle());
+    UI.tap(el("btn-craft"), () => Panels.Craft.toggle());
+    UI.tap(el("btn-bag"), () => Panels.Bag.toggle());
   }
 
   _hotbar() {
     const bar = document.getElementById("hotbar");
-    this.hotbarBlocks.forEach((b, i) => {
+    for (let i = 0; i < Inventory.HOTBAR; i++) {
       const slot = document.createElement("div");
       slot.className = "slot" + (i === 0 ? " selected" : "");
-      slot.style.backgroundImage = `url(${Blocks.iconFor(b)})`;
-      slot.innerHTML = `<span class="qty">0</span>`;
-      slot.title = Blocks.NAMES[b];
       UI.tap(slot, () => this.select(i));
       bar.appendChild(slot);
-    });
+    }
     const sync = () => {
-      [...bar.children].forEach((s, i) => {
-        const n = Inventory.count(this.hotbarBlocks[i]);
-        s.querySelector(".qty").textContent = n;
-        s.classList.toggle("empty", n === 0);
+      [...bar.children].forEach((el, i) => {
+        const stack = Inventory.get(i);
+        el.classList.toggle("empty", !stack);
+        el.style.backgroundImage = stack ? `url(${Blocks.iconFor(stack.id)})` : "";
+        el.innerHTML = stack ? `<span class="qty">${stack.n}</span>` : "";
+        el.title = stack ? Blocks.NAMES[stack.id] : "";
       });
     };
     Inventory.onChange(sync);
@@ -139,10 +141,10 @@ class Controls {
     window.addEventListener("keydown", e => {
       keys[e.code] = true;
       if (e.code === "Space") this.input.jump = true;
-      if (e.code === "KeyE") CraftUI.toggle();
+      if (e.code === "KeyE") Panels.Craft.toggle();
       const n = parseInt(e.key);
-      if (n >= 1 && n <= 9) this.select(n - 1);
-      if (e.key === "0") this.select(9);
+      if (n >= 1 && n <= 8) this.select(n - 1);
+      if (e.code === "KeyI") Panels.Bag.toggle();
       sync();
     });
     window.addEventListener("keyup", e => {
@@ -152,7 +154,7 @@ class Controls {
     });
 
     canvas.addEventListener("click", () => {
-      if (matchMedia("(pointer: fine)").matches && !CraftUI.isOpen)
+      if (matchMedia("(pointer: fine)").matches && !Panels.anyOpen())
         canvas.requestPointerLock?.();
     });
     window.addEventListener("mousemove", e => {

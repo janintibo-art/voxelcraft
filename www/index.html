@@ -25,6 +25,7 @@
   </div>
   <button id="btn-view" class="hidden" aria-label="Changer de vue">👁</button>
   <button id="btn-char" aria-label="Choisir un personnage">☺</button>
+  <button id="btn-bag" aria-label="Inventaire">▤</button>
 
   <div id="chars" class="hidden">
     <div class="craft-head">
@@ -36,6 +37,18 @@
   </div>
 
   <div id="hotbar"></div>
+
+  <div id="bag" class="hidden">
+    <div class="craft-head">
+      <h2>Inventaire</h2>
+      <div class="head-actions">
+        <button id="bag-sort">Ranger</button>
+        <button id="bag-close" aria-label="Fermer">✕</button>
+      </div>
+    </div>
+    <div id="bag-grid"></div>
+    <p id="bag-hint"></p>
+  </div>
 
   <div id="craft" class="hidden">
     <div class="craft-head">
@@ -114,6 +127,7 @@
   <script src="js/blocks.js"></script>
   <script src="js/save.js"></script>
   <script src="js/inventory.js"></script>
+  <script src="js/panels.js"></script>
   <script src="js/worldgen.js"></script>
   <script src="js/chunk.js"></script>
   <script src="js/world.js"></script>

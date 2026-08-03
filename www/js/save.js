@@ -31,7 +31,7 @@ const Save = (() => {
     data.player = { x: pos.x, y: pos.y, z: pos.z, yaw, pitch };
     dirty = true;
   }
-  function setInventory(items) { data.inv = items; dirty = true; }
+  function setSlots(slots) { data.slots = slots; dirty = true; }
   function setCharacter(id) { data.character = id; dirty = true; }
   function setSeed(seed) { data.seed = seed; dirty = true; }
 
@@ -44,6 +44,6 @@ const Save = (() => {
   window.addEventListener("pagehide", flush);
   document.addEventListener("visibilitychange", () => { if (document.hidden) flush(); });
 
-  return { load, flush, setEdit, getEdits, setPlayer, setInventory, setCharacter,
+  return { load, flush, setEdit, getEdits, setPlayer, setSlots, setCharacter,
            setSeed, reset, get data() { return data; } };
 })();
