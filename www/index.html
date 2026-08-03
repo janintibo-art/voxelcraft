@@ -14,6 +14,7 @@
   <div id="info"></div>
   <div id="toast"></div>
   <div id="jserror" hidden></div>
+  <div id="savewarn" hidden></div>
 
   <div id="joystick"><div id="stick"></div></div>
 
@@ -83,6 +84,14 @@
     <button id="mode-tints" class="zone-wide">Teintes de béton</button>
     <button id="mode-invite" class="zone-wide">Inviter un habitant</button>
     <button id="mode-evict" class="zone-wide">Renvoyer tout le monde</button>
+    <button id="mode-sound" class="zone-wide active">Sons</button>
+    <div class="zone-actions">
+      <button id="view-2">Vue 2</button>
+      <button id="view-3">Vue 3</button>
+      <button id="view-4">Vue 4</button>
+      <button id="view-5">Vue 5</button>
+    </div>
+    <button id="mode-worlds" class="zone-wide">Mondes et sauvegarde</button>
     <button id="mode-cycle" class="zone-wide active">Cycle jour / nuit</button>
     <div class="zone-actions">
       <button id="mode-morning">Matin</button>
@@ -101,6 +110,25 @@
     <div id="tints-grid"></div>
     <p class="forms-hint">Applique la teinte au béton de l'emplacement
       sélectionné, en gardant sa forme.</p>
+  </div>
+
+  <div id="worlds" class="hidden">
+    <div class="craft-head">
+      <h2>Mondes</h2>
+      <button id="worlds-close" aria-label="Fermer">✕</button>
+    </div>
+    <p id="worlds-size" class="forms-hint"></p>
+    <div id="worlds-list"></div>
+    <button id="worlds-new" class="zone-wide">Nouveau monde</button>
+    <div class="chest-sep">Sauvegarde de secours</div>
+    <p class="forms-hint">Copie ce texte et garde-le : il contient tout ton
+      monde. Colle-le ici puis Importer pour le restaurer.</p>
+    <textarea id="worlds-text" spellcheck="false"></textarea>
+    <div class="zone-actions">
+      <button id="worlds-export">Exporter</button>
+      <button id="worlds-copy">Copier</button>
+      <button id="worlds-import">Importer</button>
+    </div>
   </div>
 
   <div id="palette" class="hidden">
@@ -231,6 +259,7 @@
           onerror="var s=document.createElement('script');s.src='https://cdn.babylonjs.com/loaders/babylonjs.loaders.min.js';document.head.appendChild(s);"></script>
 
   <script src="js/ui.js"></script>
+  <script src="js/sound.js"></script>
   <script src="js/noise.js"></script>
   <script src="js/blocks.js"></script>
   <script src="js/save.js"></script>

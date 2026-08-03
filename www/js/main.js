@@ -116,8 +116,15 @@ window.__start = function () {
   Panels.build();
 
   const controls = new Controls(canvas, player);
+  canvas.addEventListener("pointerdown", () => Sound.resume(), { once: true });
   Effects.init(scene, camera, world);
   Build.init(world);
+  Save.onError(msg => {
+    const box = document.getElementById("savewarn");
+    if (!box) return;
+    box.hidden = !msg;
+    if (msg) box.textContent = msg;
+  });
   Homes.init(world);
   Homes.attachScene(scene);
   Homes.load(saved.homes);
@@ -256,6 +263,98 @@ window.__start = function () {
     modePanel.classList.add("hidden");
     Panels.Palette.toggle(true);
   });
+  // Son
+  UI.tap(document.getElementById("mode-sound"), () => {
+    const on = !Sound.isEnabled();
+    Sound.setEnabled(on);
+    document.getElementById("mode-sound").classList.toggle("active", on);
+    flash(on ? "Sons activés" : "Sons coupés");
+  });
+
+  // Distance de vue : le brouillard suit, sinon on verrait le vide au-delà
+  function setViewDistance(r) {
+    world.RADIUS = r;
+    scene.fogEnd = r * 16 - 4;
+    scene.fogStart = scene.fogEnd * 0.55;
+    camera.maxZ = r * 16 * 2.6;
+    for (const id of [2, 3, 4, 5])
+      document.getElementById("view-" + id).classList.toggle("active", id === r);
+    flash("Vue : " + r + " chunks");
+  }
+  for (const r of [2, 3, 4, 5])
+    UI.tap(document.getElementById("view-" + r), () => setViewDistance(r));
+  setViewDistance(world.RADIUS);
+
+  // Mondes et sauvegarde de secours
+  const worldsPanel = document.getElementById("worlds");
+  const worldsList = document.getElementById("worlds-list");
+  const worldsText = document.getElementById("worlds-text");
+
+  function refreshWorlds() {
+    worldsList.innerHTML = "";
+    const all = Save.worlds();
+    for (const [id, info] of Object.entries(all)) {
+      const row = document.createElement("div");
+      row.className = "world-row" + (id === Save.worldId ? " active" : "");
+      const name = document.createElement("div");
+      name.className = "world-name";
+      name.textContent = info.name + (id === Save.worldId ? " (en cours)" : "");
+      row.appendChild(name);
+      if (id !== Save.worldId) {
+        const go = document.createElement("button");
+        go.textContent = "Ouvrir";
+        UI.tap(go, () => {
+          // Recharger la page est le moyen le plus sûr de repartir d'un monde
+          // propre : chunks, habitants et inventaire sont réinitialisés.
+          Save.switchTo(id);
+          location.reload();
+        });
+        row.appendChild(go);
+        const del = document.createElement("button");
+        del.className = "danger";
+        del.textContent = "Supprimer";
+        UI.tap(del, () => { Save.deleteWorld(id); refreshWorlds(); });
+        row.appendChild(del);
+      }
+      worldsList.appendChild(row);
+    }
+    const o = Save.measure();
+    document.getElementById("worlds-size").textContent =
+      "Monde en cours : " + (o / 1024).toFixed(1) + " Ko enregistrés.";
+  }
+
+  UI.tap(document.getElementById("mode-worlds"), () => {
+    modePanel.classList.add("hidden");
+    refreshWorlds();
+    worldsPanel.classList.remove("hidden");
+  });
+  UI.tap(document.getElementById("worlds-close"),
+         () => worldsPanel.classList.add("hidden"));
+  UI.tap(document.getElementById("worlds-new"), () => {
+    const id = Save.createWorld("Monde " + (Object.keys(Save.worlds()).length + 1));
+    Save.switchTo(id);
+    location.reload();
+  });
+  UI.tap(document.getElementById("worlds-export"), () => {
+    Save.flush();
+    worldsText.value = Save.exportText();
+    flash((worldsText.value.length / 1024).toFixed(1) + " Ko exportés");
+  });
+  UI.tap(document.getElementById("worlds-copy"), () => {
+    worldsText.select();
+    try {
+      navigator.clipboard ? navigator.clipboard.writeText(worldsText.value)
+                          : document.execCommand("copy");
+      flash("Copié");
+    } catch (e) { flash("Copie impossible, sélectionne le texte à la main"); }
+  });
+  UI.tap(document.getElementById("worlds-import"), () => {
+    const res = Save.importText(worldsText.value.trim());
+    if (!res.ok) { flash(res.reason); Sound.fail(); return; }
+    flash("Monde importé, rechargement…");
+    setTimeout(() => location.reload(), 600);
+  });
+
   UI.tap(document.getElementById("mode-tints"), () => {
     modePanel.classList.add("hidden");
     Panels.Tints.toggle(true);
@@ -391,6 +490,7 @@ window.__start = function () {
     if (world.setBlock(r.hit.x, r.hit.y, r.hit.z, Blocks.B.AIR)) {
       Build.record(r.hit.x, r.hit.y, r.hit.z, id);
       Inventory.add(drop, 1);
+      Sound.breakBlock(id);
       Effects.blockBurst(r.hit.x, r.hit.y, r.hit.z, id);
       Effects.swing();
       Character.swing();
@@ -431,7 +531,7 @@ window.__start = function () {
       const t = world.getBlock(aimAt.hit.x, aimAt.hit.y, aimAt.hit.z);
       if (t === Blocks.B.CHEST) {
         Panels.Chest.show(aimAt.hit.x, aimAt.hit.y, aimAt.hit.z);
-        buzz(12);
+        Sound.open(); buzz(12);
         return;
       }
     }
@@ -460,6 +560,7 @@ window.__start = function () {
     }
     if (world.setBlock(p.x, p.y, p.z, id)) {
       Build.record(p.x, p.y, p.z, at);
+      Sound.placeBlock(id);
       Inventory.takeFrom(controls.selectedSlot, 1); Effects.swing(); buzz(10);
     } else {
       flash("Hors de la zone chargée");
@@ -487,7 +588,7 @@ window.__start = function () {
 
   // --- Boucle ---
   const info = document.getElementById("info");
-  let saveT = 0, infoT = 0, breakT = 0, placeT = 0;
+  let saveT = 0, infoT = 0, breakT = 0, placeT = 0, stepT = 0, wasOnGround = true;
 
   engine.runRenderLoop(() => {
     const dt = engine.getDeltaTime() / 1000;
@@ -515,6 +616,22 @@ window.__start = function () {
       camera.position.copyFrom(player.eyePos());
     }
     Effects.update(dt, player, controls.input);
+
+    // Bruits de pas : rythmés par la marche, timbrés selon le sol foulé
+    const marche = Math.hypot(controls.input.moveX, controls.input.moveY);
+    if (player.onGround && marche > 0.1 && !player.flying) {
+      stepT -= dt * marche;
+      if (stepT <= 0) {
+        stepT = 0.42;
+        const sous = world.getBlock(Math.floor(player.pos.x),
+                                    Math.floor(player.pos.y - 0.2),
+                                    Math.floor(player.pos.z));
+        if (sous) Sound.step(sous);
+      }
+    }
+    if (player.onGround && !wasOnGround) Sound.land();
+    if (!player.onGround && wasOnGround && player.vel.y > 0) Sound.jump();
+    wasOnGround = player.onGround;
 
     // Bloc visé
     const aim = player.raycast(creative ? 12 : 6);

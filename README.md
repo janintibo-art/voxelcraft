@@ -36,6 +36,16 @@ Moteur de voxels type Minecraft en Babylon.js, empaqueté en APK Android via Cap
   `panels.js`). La place est limitée : un sac plein refuse le ramassage.
 - Sauvegarde : seed, blocs modifiés et position du joueur dans `localStorage`, écriture auto toutes les 3 s (`save.js`).
 
+## Sauvegarde
+
+Les modifications sont enregistrées par plages : un remplissage de 40 000 cases
+tient en 0,1 Ko au lieu de 419. Si l'écriture échoue malgré tout (mémoire du
+navigateur pleine), un bandeau orange le signale — sans quoi on continuerait à
+bâtir en croyant que tout est conservé.
+
+Plusieurs mondes coexistent (⚙ → Mondes). La sauvegarde de secours exporte le
+monde entier sous forme de texte à copier ailleurs, et le réimporte.
+
 ## Construire
 
 Mode construction (⚙) : stock illimité, portée doublée, vol libre. La palette
@@ -57,6 +67,12 @@ Outils de zone (⛶) : ⛏ pose le premier coin, ▣ le second, puis Remplir, Co
 Murs, Sol ou Vider s'appliquent au volume entier. Une maison de 9 × 4 × 7 se
 monte en douze gestes au lieu de deux cent dix poses. Douze opérations sont
 annulables (↶).
+
+## Sons
+
+Entièrement synthétisés, sans aucun fichier audio : le timbre suit le matériau
+(la pierre claque, la terre étouffe, le bois résonne, le verre tinte) et les
+variantes de forme héritent du timbre de leur matériau.
 
 ## Contrôles
 
