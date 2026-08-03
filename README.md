@@ -64,9 +64,15 @@ Casser un bloc l'ajoute à l'inventaire (la pierre donne de la pierre taillée, 
 
 Le workflow télécharge Babylon.js et l'embarque dans l'APK : le jeu fonctionne hors-ligne.
 
-## Personnages
+## Personnages et habitants
 
-Cinq personnages sélectionnables en jeu (bouton ☺), chargés à la demande.
+Dix personnages sélectionnables en jeu (bouton ☺), chargés à la demande.
+
+Une construction fermée et couverte peut accueillir un habitant : se placer
+dedans, puis ⚙ → « Inviter un habitant ». La pièce est reconnue par remplissage
+de proche en proche depuis les pieds du joueur ; la propagation s'arrête aux
+cases exposées au ciel, ce qui autorise une porte ou des fenêtres mais refuse un
+pan de mur manquant. Quatre habitants au plus, affichés à moins de 42 blocs.
 Les modèles Meshy ne livrent que Walk et Run : `tools/build_characters.py`
 synthétise Idle, Jump, Fall, Mine et Swim en recombinant des poses réelles du
 squelette, recale les pieds au sol par cinématique directe, supprime le

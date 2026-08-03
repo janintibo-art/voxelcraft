@@ -15,6 +15,7 @@ Usage : python3 tools/build_characters.py [dossier_source] [dossier_sortie]
 import io
 import json
 import os
+import re
 import struct
 import sys
 
@@ -550,6 +551,13 @@ def build(character_path, anims_path, out_path):
     return js
 
 
+def _ascii(ch):
+    """Lettre latine de base correspondant à un caractère accentué."""
+    import unicodedata
+    d = unicodedata.normalize("NFD", ch)
+    return "".join(c for c in d if not unicodedata.combining(c))
+
+
 def main():
     src = sys.argv[1] if len(sys.argv) > 1 else "characters_src"
     dst = sys.argv[2] if len(sys.argv) > 2 else "www/assets/models"
@@ -573,7 +581,14 @@ def main():
     for key, p in sorted(pairs.items()):
         if "model" not in p or "anims" not in p:
             continue
-        slug = (key.replace("Meshy_AI_", "").replace("_biped", "").lower())
+        # Les exports encodent les accents façon « T#U00e9l » : on nettoie
+        # pour obtenir un nom de fichier utilisable tel quel dans une URL.
+        slug = key.replace("Meshy_AI_", "").replace("_biped", "").lower()
+        # Translittération des accents encodés, plutôt que suppression :
+        # « docteur_t#U00e9l#U00e9phone » doit donner « docteur_telephone ».
+        slug = re.sub(r"#u([0-9a-f]{4})",
+                      lambda m: _ascii(chr(int(m.group(1), 16))), slug)
+        slug = re.sub(r"[^a-z0-9]+", "_", slug).strip("_")
         out = os.path.join(dst, slug + ".glb")
         print(f"  {slug}")
         js = build(p["model"], p["anims"], out)

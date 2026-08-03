@@ -7,12 +7,17 @@ const Character = (() => {
   // par tools/build_characters.py — voir « VoxelCraftRoot » dans les fichiers.
 
   const ROSTER = [
-    { id: "player",        file: "player.glb",        name: "Bloc" },
-    { id: "pirate_champi", file: "pirate_champi.glb", name: "Pirate Champi" },
-    { id: "baron_cactus",  file: "baron_cactus.glb",  name: "Baron Cactus" },
-    { id: "cyborg_frigo",  file: "cyborg_frigo.glb",  name: "Cyborg Frigo" },
-    { id: "punk_nuage",    file: "punk_nuage.glb",    name: "Punk Nuage" }
-  ];
+    { id: "player",            name: "Bloc" },
+    { id: "pirate_champi",     name: "Pirate Champi" },
+    { id: "baron_cactus",      name: "Baron Cactus" },
+    { id: "cyborg_frigo",      name: "Cyborg Frigo" },
+    { id: "punk_nuage",        name: "Punk Nuage" },
+    { id: "chevalier_poisson", name: "Chevalier Poisson" },
+    { id: "docteur_telephone", name: "Docteur Téléphone" },
+    { id: "heros_smiley",      name: "Héros Smiley" },
+    { id: "nimja_cristal",     name: "Nimja Cristal" },
+    { id: "robot_banane",      name: "Robot Banane" }
+  ].map(e => Object.assign({ file: e.id + ".glb" }, e));
 
   let scene = null;
   let root = null, pivot = null, meshes = [];

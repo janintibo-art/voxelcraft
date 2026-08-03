@@ -68,6 +68,8 @@
     <button id="mode-creative" class="zone-wide">Mode construction</button>
     <button id="mode-fly" class="zone-wide">Vol</button>
     <button id="mode-palette" class="zone-wide">Palette de blocs</button>
+    <button id="mode-invite" class="zone-wide">Inviter un habitant</button>
+    <button id="mode-evict" class="zone-wide">Renvoyer tout le monde</button>
     <p class="forms-hint" id="mode-hint">En construction : stock illimité,
       portée doublée, casse immédiate.</p>
   </div>
@@ -96,7 +98,7 @@
       <button id="chars-close" aria-label="Fermer">✕</button>
     </div>
     <div id="chars-list"></div>
-    <p class="chars-hint">Le personnage n'apparaît qu'en vue extérieure (bouton œil).</p>
+    <p class="chars-hint" id="chars-hint">Le personnage n'apparaît qu'en vue extérieure (bouton œil).</p>
   </div>
 
   <div id="hotbar"></div>
@@ -210,6 +212,7 @@
   <script src="js/worldgen.js"></script>
   <script src="js/chunk.js"></script>
   <script src="js/world.js"></script>
+  <script src="js/homes.js"></script>
   <script src="js/player.js"></script>
   <script src="js/effects.js"></script>
   <script src="js/character.js"></script>

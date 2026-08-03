@@ -111,6 +111,9 @@ window.__start = function () {
   const controls = new Controls(canvas, player);
   Effects.init(scene, camera, world);
   Build.init(world);
+  Homes.init(world);
+  Homes.attachScene(scene);
+  Homes.load(saved.homes);
   Panels.buildForms(controls);
 
   // --- Outils de construction ---
@@ -203,6 +206,25 @@ window.__start = function () {
     modePanel.classList.add("hidden");
     Panels.Palette.toggle(true);
   });
+  UI.tap(document.getElementById("mode-invite"), () => {
+    modePanel.classList.add("hidden");
+    const room = Homes.findRoom(Math.floor(player.pos.x),
+                                Math.floor(player.pos.y),
+                                Math.floor(player.pos.z));
+    if (!room) {
+      flash("Place-toi dans une pièce fermée et couverte");
+      return;
+    }
+    if (!Homes.standable(room).length) { flash("Pas de sol où se tenir"); return; }
+    invitePending = room;
+    document.getElementById("chars-hint").textContent =
+      "Choisis qui emménage dans cette pièce de " + room.length + " cases.";
+    charsPanel.classList.remove("hidden");
+  });
+  UI.tap(document.getElementById("mode-evict"), () => {
+    Homes.removeAll();
+    flash("Maisons vidées");
+  });
   UI.hold(document.getElementById("btn-fly"),
           () => player.sinking = true, () => player.sinking = false);
   controls.onSelect = id => Effects.setHandBlock(id, world.mats.solid);
@@ -213,6 +235,8 @@ window.__start = function () {
   const charsPanel = document.getElementById("chars");
   const charsList = document.getElementById("chars-list");
 
+  let invitePending = null;    // liste des cases du logis en attente d'habitant
+
   function buildCharacterMenu() {
     for (const entry of Character.ROSTER) {
       const row = document.createElement("button");
@@ -220,6 +244,21 @@ window.__start = function () {
       row.textContent = entry.name;
       row.dataset.id = entry.id;
       const choose = async e => {
+        e.preventDefault();
+        // Menu ouvert pour loger quelqu'un : on installe au lieu de changer d'avatar
+        if (invitePending) {
+          if (entry.id === "player") { flash("Choisis un vrai personnage"); return; }
+          const res = Homes.add(entry.id, invitePending);
+          invitePending = null;
+          charsPanel.classList.add("hidden");
+          document.getElementById("chars-hint").textContent =
+            "Le personnage n'apparaît qu'en vue extérieure (bouton œil).";
+          flash(res.ok ? entry.name + " emménage" : res.reason);
+          return;
+        }
+        return choosePlayer(e);
+      };
+      const choosePlayer = async e => {
         e.preventDefault();
         row.classList.add("busy");
         row.textContent = entry.name + " …";
@@ -394,6 +433,8 @@ window.__start = function () {
     player.update(dt, Panels.anyOpen() ? { moveX: 0, moveY: 0, jump: false } : controls.input);
     world.update(player.pos);
 
+    Homes.update(dt);
+    Homes.render(player.pos);
     Character.update(player, controls.input, world);
     camera.rotation.y = player.yaw;
     camera.rotation.x = -player.pitch;
