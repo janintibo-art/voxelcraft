@@ -45,6 +45,7 @@ const Save = (() => {
   }
   function setCharacter(id) { data.character = id; dirty = true; }
   function setHomes(list) { data.homes = list; dirty = true; }
+  function setTime(t) { data.time = t; dirty = true; }
   function setSeed(seed) { data.seed = seed; dirty = true; }
 
   function reset() {
@@ -56,6 +57,6 @@ const Save = (() => {
   window.addEventListener("pagehide", flush);
   document.addEventListener("visibilitychange", () => { if (document.hidden) flush(); });
 
-  return { load, flush, setEdit, getEdits, setPlayer, setSlots, setChest, getChest, clearChest, setCharacter, setHomes,
+  return { load, flush, setEdit, getEdits, setPlayer, setSlots, setChest, getChest, clearChest, setCharacter, setHomes, setTime,
            setSeed, reset, get data() { return data; } };
 })();

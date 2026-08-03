@@ -40,6 +40,13 @@ Moteur de voxels type Minecraft en Babylon.js, empaqueté en APK Android via Cap
 Mode construction (⚙) : stock illimité, portée doublée, vol libre. La palette
 donne accès à tous les blocs.
 
+Copier-coller : Copier mémorise la sélection, ↻ Tourner la fait pivoter d'un
+quart de tour (panneaux, poutres et marches suivent), Coller la pose au bloc
+visé. Les cases vides de la copie laissent le décor en place.
+
+Cycle jour/nuit (⚙) : quinze minutes par journée complète, avec lever et
+coucher progressifs. L'heure peut être figée ou fixée au matin, midi ou nuit.
+
 Outils de zone (⛶) : ⛏ pose le premier coin, ▣ le second, puis Remplir, Coque,
 Murs, Sol ou Vider s'appliquent au volume entier. Une maison de 9 × 4 × 7 se
 monte en douze gestes au lieu de deux cent dix poses. Douze opérations sont

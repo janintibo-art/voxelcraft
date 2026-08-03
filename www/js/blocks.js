@@ -452,6 +452,25 @@ const Blocks = (() => {
   const isGlassy = id => id === B.GLASS ||
                          (VARIANT_OF[id] && VARIANT_OF[id].base === B.GLASS);
 
+  // Rotation d'un quart de tour vers l'est. Un panneau plaqué au nord doit se
+  // retrouver à l'est, une poutre couchée doit changer d'axe : sans cela, une
+  // structure collée en pivotant garderait des murs orientés de travers.
+  function rotateY(id) {
+    const v = VARIANT_OF[id];
+    if (v) {
+      if (v.form === "panel" || v.form === "step")
+        return variant(v.base, v.form, (v.orient + 1) % 4);
+      if (v.form === "beam")
+        return v.orient === 0 ? id : variant(v.base, "beam", v.orient === 1 ? 2 : 1);
+      return id;
+    }
+    for (const ids of Object.values(STAIR_SETS)) {
+      const i = ids.indexOf(id);
+      if (i >= 0) return ids[(i + 1) % 4];
+    }
+    return id;
+  }
+
   const shapeOf = id => SHAPES[id] || FULL;
   const isFullCube = id => !SHAPES[id];
 
@@ -476,5 +495,5 @@ const Blocks = (() => {
   return { B, T, NAMES, FACES, isSolid, isOpaque, isLiquid, dropOf, canBreak, lightOf,
            uvRect, createAtlasTexture, iconFor, averageColor, boxFaceUV,
            SHAPES, FULL, shapeOf, isFullCube, stairsFor, stairFamily, STAIR_SETS, STAIRS_OF,
-           FORMS, VARIANTS, VARIANT_OF, variant, canShape, isGlassy };
+           FORMS, VARIANTS, VARIANT_OF, variant, canShape, isGlassy, rotateY };
 })();

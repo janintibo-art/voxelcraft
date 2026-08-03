@@ -329,6 +329,9 @@ const Panels = (() => {
                                 ["zone-walls", "walls"], ["zone-floor", "floor"]])
         UI.tap(document.getElementById(id), () => ctx.applyZone(mode, false));
       UI.tap(document.getElementById("zone-clear"), () => ctx.applyZone("fill", true));
+      UI.tap(document.getElementById("zone-copy"), () => ctx.copy());
+      UI.tap(document.getElementById("zone-paste"), () => ctx.paste());
+      UI.tap(document.getElementById("zone-rotate"), () => ctx.rotateClip());
       refresh();
     }
 
@@ -344,6 +347,16 @@ const Panels = (() => {
       info.textContent = `${s.w} × ${s.h} × ${s.d} — ${s.volume} cases` +
                          (trop ? " (trop grande)" : "");
       info.classList.toggle("warn", trop);
+      refreshClip();
+    }
+
+    function refreshClip() {
+      const el = document.getElementById("zone-clip");
+      if (!el) return;
+      const c = Build.clipSize();
+      el.textContent = c
+        ? `En mémoire : ${c.w} × ${c.h} × ${c.d}. Coller place le coin bas au bloc visé.`
+        : "⛏ premier coin, ▣ second coin.";
     }
 
     function toggle(force) {
@@ -352,7 +365,7 @@ const Panels = (() => {
       if (open) refresh();
     }
 
-    return { build, refresh, toggle, get isOpen() { return open; } };
+    return { build, refresh, refreshClip, toggle, get isOpen() { return open; } };
   })();
 
   // ----------------------------------------------------------- Palette ----

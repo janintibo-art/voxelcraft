@@ -23,7 +23,7 @@ window.__start = function () {
   // Voûte céleste et nuages, si les images sont fournies.
   // Le brouillard prend la couleur de l'horizon pour que la limite de vue
   // se fonde dans le ciel au lieu de former un anneau visible.
-  let clouds = null;
+  let clouds = null, skyMaterial = null, cloudMaterial = null;
   if (window.__hasSky) {
     const skyTex = new BABYLON.Texture("assets/ui/sky.png", scene);
     skyTex.wrapU = BABYLON.Texture.CLAMP_ADDRESSMODE;
@@ -36,6 +36,7 @@ window.__start = function () {
     const dome = BABYLON.MeshBuilder.CreateSphere("sky",
       { diameter: 300, segments: 32, sideOrientation: BABYLON.Mesh.BACKSIDE }, scene);
     dome.material = skyMat;
+    skyMaterial = skyMat;
     dome.infiniteDistance = true;
     dome.applyFog = false;
     dome.isPickable = false;
@@ -72,6 +73,7 @@ window.__start = function () {
     clouds.isPickable = false;
     clouds.position.y = 96;
     clouds._tex = cloudTex;
+    cloudMaterial = cloudMat;
   }
 
   // Lumière volontairement PLATE : tout l'ombrage vient des couleurs de sommets
@@ -90,6 +92,11 @@ window.__start = function () {
 
   // --- Monde ---
   const saved = Save.load();
+  // Le cycle a besoin de la couleur d'horizon déjà prélevée et de l'heure
+  // sauvegardée : on l'initialise donc après la lecture de la sauvegarde.
+  DayNight.init(scene, light, skyMaterial, cloudMaterial, scene.fogColor);
+  if (typeof saved.time === "number") DayNight.setTime(saved.time);
+
   const seed = saved.seed ?? (Math.random() * 2 ** 31) | 0;
   Save.setSeed(seed);
   WorldGen.init(seed);
@@ -166,6 +173,22 @@ window.__start = function () {
     pickBlock(id) {
       Inventory.setSlot(controls.selectedSlot, id, creative ? 64 : 1);
     },
+    copy() {
+      const res = Build.copy();
+      flash(res.ok ? res.count + " cases copiées" : res.reason);
+      Panels.Zone.refreshClip();
+    },
+    paste() {
+      const r = player.raycast(creative ? 12 : 6);
+      if (!r) { flash("Vise l'endroit où coller"); return; }
+      const res = Build.paste(r.prev);
+      flash(res.ok ? res.count + " blocs collés" : res.reason);
+    },
+    rotateClip() {
+      const res = Build.rotateClip();
+      flash(res.ok ? "Structure tournée" : res.reason);
+      Panels.Zone.refreshClip();
+    },
     refreshZone
   };
   Panels.Zone.build(buildCtx);
@@ -221,6 +244,14 @@ window.__start = function () {
       "Choisis qui emménage dans cette pièce de " + room.length + " cases.";
     charsPanel.classList.remove("hidden");
   });
+  UI.tap(document.getElementById("mode-cycle"), () => {
+    const on = !DayNight.running;
+    DayNight.setRunning(on);
+    document.getElementById("mode-cycle").classList.toggle("active", on);
+    flash(on ? "Le temps s'écoule" : "Heure figée");
+  });
+  for (const [id, h] of [["mode-morning", 0.27], ["mode-noon", 0.5], ["mode-night", 0.9]])
+    UI.tap(document.getElementById(id), () => { DayNight.setTime(h); flash(DayNight.clock()); });
   UI.tap(document.getElementById("mode-evict"), () => {
     Homes.removeAll();
     flash("Maisons vidées");
@@ -433,6 +464,7 @@ window.__start = function () {
     player.update(dt, Panels.anyOpen() ? { moveX: 0, moveY: 0, jump: false } : controls.input);
     world.update(player.pos);
 
+    DayNight.update(dt);
     Homes.update(dt);
     Homes.render(player.pos);
     Character.update(player, controls.input, world);
@@ -480,7 +512,11 @@ window.__start = function () {
     if (toastT > 0) { toastT -= dt; if (toastT <= 0) toast.style.opacity = 0; }
 
     saveT += dt;
-    if (saveT > 2) { saveT = 0; Save.setPlayer(player.pos, player.yaw, player.pitch); }
+    if (saveT > 2) {
+      saveT = 0;
+      Save.setPlayer(player.pos, player.yaw, player.pitch);
+      Save.setTime(DayNight.time);
+    }
 
     infoT += dt;
     if (infoT > 0.5) {
@@ -489,6 +525,7 @@ window.__start = function () {
         `FPS ${engine.getFps().toFixed(0)}   XYZ ${player.pos.x.toFixed(0)} ` +
         `${player.pos.y.toFixed(0)} ${player.pos.z.toFixed(0)}` +
         (controls.breaking ? "   ⛏" : "") + (controls.placing ? "   ▣" : "") +
+        "   " + DayNight.clock() +
         (Character.isThirdPerson ? "   [vue ext.]" : "");
     }
 

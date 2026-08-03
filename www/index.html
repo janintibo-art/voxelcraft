@@ -55,7 +55,15 @@
       <button id="zone-clear">Vider</button>
       <button id="zone-none">Effacer sél.</button>
     </div>
-    <button id="zone-undo" class="zone-wide">↶ Annuler</button>
+    <div class="zone-actions">
+      <button id="zone-copy">Copier</button>
+      <button id="zone-paste">Coller</button>
+    </div>
+    <div class="zone-actions">
+      <button id="zone-rotate">↻ Tourner</button>
+      <button id="zone-undo">↶ Annuler</button>
+    </div>
+    <p id="zone-clip" class="forms-hint"></p>
     <p class="forms-hint">⛏ pose le coin 1, ▣ le coin 2 quand ce panneau est
       ouvert. Les formes suivent le bloc sélectionné.</p>
   </div>
@@ -70,6 +78,12 @@
     <button id="mode-palette" class="zone-wide">Palette de blocs</button>
     <button id="mode-invite" class="zone-wide">Inviter un habitant</button>
     <button id="mode-evict" class="zone-wide">Renvoyer tout le monde</button>
+    <button id="mode-cycle" class="zone-wide active">Cycle jour / nuit</button>
+    <div class="zone-actions">
+      <button id="mode-morning">Matin</button>
+      <button id="mode-noon">Midi</button>
+      <button id="mode-night">Nuit</button>
+    </div>
     <p class="forms-hint" id="mode-hint">En construction : stock illimité,
       portée doublée, casse immédiate.</p>
   </div>
@@ -207,6 +221,7 @@
   <script src="js/save.js"></script>
   <script src="js/inventory.js"></script>
   <script src="js/build.js"></script>
+  <script src="js/daynight.js"></script>
   <script src="js/chests.js"></script>
   <script src="js/panels.js"></script>
   <script src="js/worldgen.js"></script>

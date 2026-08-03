@@ -82,6 +82,56 @@ const Build = (() => {
     return { ok: true, count: before.length };
   }
 
+  // --- Presse-papier -------------------------------------------------------
+  // Une structure copiée est mémorisée en coordonnées relatives à son coin
+  // le plus bas, ce qui permet de la recoller n'importe où.
+  let clip = null;   // { w, h, d, cells: [[dx,dy,dz,id]] }
+
+  function copy() {
+    if (!hasBoth()) return { ok: false, reason: "Sélectionne deux coins" };
+    const b = bounds(), s = size();
+    if (s.volume > MAX_VOLUME)
+      return { ok: false, reason: "Zone trop grande à copier" };
+    const cells = [];
+    for (let y = b.y0; y <= b.y1; y++)
+      for (let z = b.z0; z <= b.z1; z++)
+        for (let x = b.x0; x <= b.x1; x++) {
+          const id = world.getBlock(x, y, z);
+          cells.push([x - b.x0, y - b.y0, z - b.z0, id]);
+        }
+    clip = { w: s.w, h: s.h, d: s.d, cells };
+    return { ok: true, count: cells.length };
+  }
+
+  // Rotation d'un quart de tour autour de l'axe vertical
+  function rotateClip() {
+    if (!clip) return { ok: false, reason: "Rien en mémoire" };
+    const { w, d } = clip;
+    clip = {
+      w: d, h: clip.h, d: w,
+      // (x, z) -> (d - 1 - z, x) : quart de tour vers l'est
+      cells: clip.cells.map(([x, y, z, id]) =>
+        [d - 1 - z, y, x, Blocks.rotateY(id)])
+    };
+    return { ok: true };
+  }
+
+  // Colle au point donné, qui devient le coin le plus bas de la structure.
+  // `skipAir` laisse le décor existant visible à travers les vides de la copie.
+  function paste(at, skipAir = true) {
+    if (!clip) return { ok: false, reason: "Rien en mémoire" };
+    const changes = [];
+    for (const [dx, dy, dz, id] of clip.cells) {
+      if (skipAir && id === Blocks.B.AIR) continue;
+      changes.push([at.x + dx, at.y + dy, at.z + dz, id]);
+    }
+    const before = world.setBlocks(changes);
+    if (before.length) push(before);
+    return { ok: true, count: before.length };
+  }
+
+  const clipSize = () => clip ? { w: clip.w, h: clip.h, d: clip.d } : null;
+
   // --- Historique ----------------------------------------------------------
   function push(before) {
     history.unshift(before);
@@ -104,6 +154,7 @@ const Build = (() => {
 
   return {
     init, setCorner, clear, hasBoth, bounds, size, apply, undo, record, depth,
+    copy, paste, rotateClip, clipSize,
     MAX_VOLUME,
     get cornerA() { return cornerA; },
     get cornerB() { return cornerB; }
