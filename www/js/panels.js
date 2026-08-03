@@ -293,8 +293,27 @@ const Panels = (() => {
     return { build, show, close, get isOpen() { return open; } };
   })();
 
+  // ------------------------------------------------------------- Formes ----
+  function buildForms(controls) {
+    const list = document.getElementById("forms-list");
+    if (!list) return;
+    const entries = [{ key: "full", label: "Bloc plein" }]
+      .concat(Blocks.FORMS.map(f => ({ key: f.key, label: f.label })));
+    for (const e of entries) {
+      const row = document.createElement("button");
+      row.className = "form-row" + (e.key === "full" ? " active" : "");
+      row.dataset.form = e.key;
+      row.innerHTML = `<span class="form-icon">${FORM_ICONS[e.key] || "■"}</span>` +
+                      `<span>${e.label}</span>`;
+      UI.tap(row, () => controls.setForm(e.key));
+      list.appendChild(row);
+    }
+    UI.tap(document.getElementById("forms-close"),
+           () => document.getElementById("forms").classList.add("hidden"));
+  }
+
   function build() { Bag.build(); Craft.build(); Chest.build(); }
   const anyOpen = () => Bag.isOpen || Craft.isOpen || Chest.isOpen;
 
-  return { build, Bag, Craft, Chest, anyOpen };
+  return { build, buildForms, Bag, Craft, Chest, anyOpen };
 })();

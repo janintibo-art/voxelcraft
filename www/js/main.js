@@ -110,6 +110,7 @@ window.__start = function () {
 
   const controls = new Controls(canvas, player);
   Effects.init(scene, camera, world);
+  Panels.buildForms(controls);
   controls.onSelect = id => Effects.setHandBlock(id, world.mats.solid);
   controls.select(6); // planches
 
@@ -200,6 +201,31 @@ window.__start = function () {
     }
   }
 
+  // Orientation d'une forme d'après la normale de la face visée (nx, ny, nz)
+  // et, à défaut, d'après le regard du joueur.
+  function orientFor(form, nx, ny, nz, yaw) {
+    // Quadrant du regard : 0 nord (-Z), 1 est (+X), 2 sud (+Z), 3 ouest (-X)
+    const q = ((Math.round(yaw / (Math.PI / 2)) % 4) + 4) % 4;
+    const look = [2, 1, 0, 3][q];
+    switch (form) {
+      case "panel":
+        // La normale va du bloc touché vers la case libre : le mur est donc
+        // du côté opposé, et c'est là que le panneau doit s'appliquer.
+        if (nz < 0) return 2;          // mur au sud de la case
+        if (nx > 0) return 3;          // mur à l'ouest
+        if (nz > 0) return 0;          // mur au nord
+        if (nx < 0) return 1;          // mur à l'est
+        return look;                   // sol ou plafond : selon le regard
+      case "beam":
+        if (ny !== 0) return 0;        // debout sur un sol ou sous un plafond
+        return nx !== 0 ? 1 : 2;       // couchée dans l'axe du mur
+      case "step":
+        return look;
+      default:
+        return 0;
+    }
+  }
+
   function doPlace() {
     // Viser un coffre l'ouvre au lieu de poser
     const aimAt = player.raycast();
@@ -216,10 +242,19 @@ window.__start = function () {
     const r = player.raycast();
     if (!r) { flash("Vise un bloc"); return; }
     const p = r.prev;
-    // Un escalier se pose face au joueur : son identifiant dépend du regard
+    // La forme choisie s'oriente d'après la face touchée : un panneau se colle
+    // au mur visé, une poutre suit l'axe de la face, une dalle se pose en haut
+    // si l'on vise un plafond. C'est ce qui permet de bâtir sans réfléchir à
+    // une orientation abstraite.
     let id = stack.id;
-    const fam = Blocks.stairFamily(id);
-    if (fam) id = Blocks.stairsFor(fam, player.yaw);
+    const form = controls.form;
+    if (form !== "full" && Blocks.canShape(id)) {
+      const nx = p.x - r.hit.x, ny = p.y - r.hit.y, nz = p.z - r.hit.z;
+      id = Blocks.variant(id, form, orientFor(form, nx, ny, nz, player.yaw));
+    } else {
+      const fam = Blocks.stairFamily(id);
+      if (fam) id = Blocks.stairsFor(fam, player.yaw);
+    }
     const at = world.getBlock(p.x, p.y, p.z);
     if (at !== Blocks.B.AIR && at !== Blocks.B.WATER) { flash("Emplacement occupé"); return; }
     if (Blocks.isSolid(id) && player.overlapsPlayer(p.x, p.y, p.z)) {

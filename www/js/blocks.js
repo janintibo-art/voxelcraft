@@ -377,6 +377,81 @@ const Blocks = (() => {
       SHAPES[ids[i]] = [[0, 0, 0, 1, 0.5, 1], STAIR_TOP[dir]];
     });
 
+  // --- Variantes de forme --------------------------------------------------
+  // Plutôt que d'obliger à fabriquer séparément dalles, panneaux et poutres,
+  // chaque matériau existe sous plusieurs formes que le joueur choisit au
+  // moment de poser. Les identifiants sont attribués ici, à la suite des blocs
+  // ordinaires : un octet par bloc suffit largement.
+  const FORMS = [
+    { key: "slab",     label: "Dalle",       orients: 1 },
+    { key: "slab_top", label: "Dalle haute", orients: 1 },
+    { key: "plate",    label: "Plaque",      orients: 1 },
+    { key: "panel",    label: "Panneau",     orients: 4 },
+    { key: "beam",     label: "Poutre",      orients: 3 },
+    { key: "step",     label: "Marche",      orients: 4 }
+  ];
+
+  const FORM_SHAPES = {
+    slab:     [[[0, 0, 0, 1, 0.5, 1]]],
+    slab_top: [[[0, 0.5, 0, 1, 1, 1]]],
+    plate:    [[[0, 0, 0, 1, 0.125, 1]]],
+    panel: [
+      [[0, 0, 0, 1, 1, 0.25]],        // 0 : contre la face nord (-Z)
+      [[0.75, 0, 0, 1, 1, 1]],        // 1 : est  (+X)
+      [[0, 0, 0.75, 1, 1, 1]],        // 2 : sud  (+Z)
+      [[0, 0, 0, 0.25, 1, 1]]         // 3 : ouest (-X)
+    ],
+    beam: [
+      [[0.375, 0, 0.375, 0.625, 1, 0.625]],       // 0 : verticale
+      [[0, 0.375, 0.375, 1, 0.625, 0.625]],       // 1 : horizontale est-ouest
+      [[0.375, 0.375, 0, 0.625, 0.625, 1]]        // 2 : horizontale nord-sud
+    ],
+    step: [
+      [[0, 0, 0, 1, 0.5, 1], [0, 0.5, 0, 1, 1, 0.5]],
+      [[0, 0, 0, 1, 0.5, 1], [0.5, 0.5, 0, 1, 1, 1]],
+      [[0, 0, 0, 1, 0.5, 1], [0, 0.5, 0.5, 1, 1, 1]],
+      [[0, 0, 0, 1, 0.5, 1], [0, 0.5, 0, 0.5, 1, 1]]
+    ]
+  };
+
+  // Matériaux déclinables en formes
+  const SHAPED = [B.STONE, B.COBBLE, B.PLANK, B.BRICK, B.GLASS, B.DIRT, B.SAND];
+
+  const VARIANTS = {};       // base -> { forme -> id | [ids] }
+  const VARIANT_OF = {};     // id -> { base, form, orient }
+
+  let nextId = 32;
+  for (const base of SHAPED) {
+    VARIANTS[base] = {};
+    for (const f of FORMS) {
+      const ids = [];
+      for (let o = 0; o < f.orients; o++) {
+        const id = nextId++;
+        ids.push(id);
+        SHAPES[id] = FORM_SHAPES[f.key][o];
+        FACES[id] = FACES[base];
+        NAMES[id] = f.label + " · " + NAMES[base];
+        DROPS[id] = base;
+        VARIANT_OF[id] = { base, form: f.key, orient: o };
+      }
+      VARIANTS[base][f.key] = f.orients === 1 ? ids[0] : ids;
+    }
+  }
+
+  const canShape = base => !!VARIANTS[base];
+
+  // Identifiant à poser pour un matériau, une forme et une orientation
+  function variant(base, form, orient = 0) {
+    const v = VARIANTS[base];
+    if (!v || form === "full" || !v[form]) return base;
+    const got = v[form];
+    return Array.isArray(got) ? got[orient % got.length] : got;
+  }
+
+  // Le verre gardé translucide quelle que soit sa forme
+  const isGlassy = id => id === B.GLASS ||
+                         (VARIANT_OF[id] && VARIANT_OF[id].base === B.GLASS);
+
   const shapeOf = id => SHAPES[id] || FULL;
   const isFullCube = id => !SHAPES[id];
 
@@ -400,5 +475,6 @@ const Blocks = (() => {
 
   return { B, T, NAMES, FACES, isSolid, isOpaque, isLiquid, dropOf, canBreak, lightOf,
            uvRect, createAtlasTexture, iconFor, averageColor, boxFaceUV,
-           SHAPES, FULL, shapeOf, isFullCube, stairsFor, stairFamily, STAIR_SETS, STAIRS_OF };
+           SHAPES, FULL, shapeOf, isFullCube, stairsFor, stairFamily, STAIR_SETS, STAIRS_OF,
+           FORMS, VARIANTS, VARIANT_OF, variant, canShape, isGlassy };
 })();

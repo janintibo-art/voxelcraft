@@ -254,7 +254,8 @@ class Chunk {
           const id = this.blocks[Chunk.index(x, y, z)];
           if (id === B.AIR) continue;
 
-          const target = id === B.WATER ? water : id === B.GLASS ? glass : solid;
+          const target = id === B.WATER ? water
+                       : Blocks.isGlassy(id) ? glass : solid;
           const tiles = FACES[id];
           if (!tiles) continue;
           const boxes = shapeOf(id);
@@ -273,7 +274,9 @@ class Chunk {
 
               if (atEdge) {
                 if (id === B.WATER) { if (nb !== B.AIR) continue; }
-                else if (id === B.GLASS) { if (isOpaque(nb) || nb === B.GLASS) continue; }
+                else if (Blocks.isGlassy(id)) {
+                  if (isOpaque(nb) || (Blocks.isGlassy(nb) && nb === id)) continue;
+                }
                 else if (isOpaque(nb)) continue;
               } else if (!plain && boxes.length > 1) {
                 // Face intérieure entre deux boîtes du même bloc : inutile de

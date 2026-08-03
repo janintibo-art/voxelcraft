@@ -17,8 +17,11 @@ Moteur de voxels type Minecraft en Babylon.js, empaqueté en APK Android via Cap
 - Sous-sol : réseau de cavités en bruit 3D, filons de charbon, fer, or et
   diamant selon la profondeur, socle indestructible, obscurité croissante avec
   l'enfouissement (`worldgen.js`).
-- Formes non cubiques décrites par des volumes : dalles, escaliers orientés vers
-  le joueur, poteaux, coffres. Le maillage, les collisions et l'occlusion
+- Formes non cubiques décrites par des volumes. Sept matériaux se déclinent en
+  dalle, dalle haute, plaque (1/8), panneau (1/4), poutre (1/16) et marche, soit
+  98 variantes engendrées automatiquement. La forme se choisit avant de poser et
+  s'oriente d'après la face visée : un panneau se plaque contre le mur, une
+  poutre suit l'axe de la face. Le maillage, les collisions et l'occlusion
   s'appuient tous sur la même description (`blocks.js`, `chunk.js`).
 - Torches : propagation de lumière par parcours en largeur, décroissance d'un
   cran par bloc, arrêtée par les murs. Le maillage retient la plus forte des

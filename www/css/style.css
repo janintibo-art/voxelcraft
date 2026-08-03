@@ -391,3 +391,44 @@ body.has-ui .slot.selected { border-color: transparent; }
   display: grid; grid-template-columns: repeat(6, 1fr); gap: 7px;
 }
 #chest-inv .islot:nth-child(-n+8) { border-color: rgba(255,225,77,.4); }
+
+/* ------------------------ Choix de la forme ------------------------ */
+#btn-form {
+  position: fixed; right: 18px; top: calc(176px + env(safe-area-inset-top));
+  width: 46px; height: 46px; border-radius: 50%;
+  border: 2px solid rgba(255,255,255,.35);
+  background: rgba(20,25,35,.32); color: #fff; font-size: 20px; line-height: 1;
+  backdrop-filter: blur(2px);
+}
+#btn-form:active { background: rgba(255,255,255,.4); }
+
+#forms {
+  position: fixed; right: 74px; top: calc(150px + env(safe-area-inset-top));
+  z-index: 62; width: 190px;
+  background: rgba(14,18,26,.95);
+  border: 1px solid rgba(255,255,255,.12);
+  border-radius: 12px; padding: 10px;
+  color: #e9e4d8;
+}
+#forms.hidden { display: none; }
+.forms-head {
+  display: flex; align-items: center; justify-content: space-between;
+  font-size: 12px; letter-spacing: 1px; opacity: .7; margin-bottom: 8px;
+}
+#forms-close {
+  border: none; background: rgba(255,255,255,.12); color: #fff;
+  width: 26px; height: 26px; border-radius: 6px; font-size: 13px;
+}
+#forms-list { display: flex; flex-direction: column; gap: 4px; }
+.form-row {
+  display: flex; align-items: center; gap: 10px;
+  width: 100%; padding: 10px 10px;
+  border: 1px solid transparent; border-radius: 8px;
+  background: rgba(255,255,255,.05); color: #e9e4d8;
+  font-family: inherit; font-size: 13px; text-align: left;
+}
+.form-row.active { border-color: #ffe14d; background: rgba(255,225,77,.14); }
+.form-icon {
+  width: 22px; text-align: center; font-size: 16px; opacity: .85;
+}
+.forms-hint { margin-top: 8px; font-size: 11px; opacity: .45; line-height: 1.4; }

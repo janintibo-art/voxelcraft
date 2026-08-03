@@ -1,5 +1,11 @@
 // Contrôles : joystick + regard tactile + boutons (mobile),
 // ZQSD/WASD + souris (desktop).
+// Symbole affiché sur le bouton pour la forme active
+const FORM_ICONS = {
+  full: "■", slab: "▄", slab_top: "▀", plate: "▁",
+  panel: "▌", beam: "│", step: "◤"
+};
+
 class Controls {
   constructor(canvas, player) {
     this.player = player;
@@ -21,7 +27,16 @@ class Controls {
   // L'emplacement sélectionné dans la barre du bas, et ce qu'il contient
   get selectedSlot() { return this.selected; }
   get selectedStack() { return Inventory.get(this.selected); }
-  get stairMode() { return true; }   // les escaliers s'orientent vers le joueur
+  // Forme appliquée au prochain bloc posé
+  get form() { return this._form || "full"; }
+  setForm(f) {
+    this._form = f;
+    const btn = document.getElementById("btn-form");
+    if (btn) btn.textContent = FORM_ICONS[f] || "■";
+    document.querySelectorAll(".form-row").forEach(el =>
+      el.classList.toggle("active", el.dataset.form === f));
+    document.getElementById("forms").classList.add("hidden");
+  }
   get selectedBlock() {
     const s = Inventory.get(this.selected);
     return s ? s.id : 0;
@@ -110,6 +125,8 @@ class Controls {
     UI.hold(el("btn-place"), () => this.placing = true,    () => this.placing = false);
     UI.tap(el("btn-craft"), () => Panels.Craft.toggle());
     UI.tap(el("btn-bag"), () => Panels.Bag.toggle());
+    UI.tap(el("btn-form"), () =>
+      document.getElementById("forms").classList.toggle("hidden"));
   }
 
   _hotbar() {

@@ -184,7 +184,10 @@ const Character = (() => {
     if (!thirdPerson) return;
 
     root.position.set(player.pos.x, player.pos.y, player.pos.z);
-    root.rotation.y = player.yaw + Math.PI;   // glTF : le modèle regarde +Z
+    // Le chargeur glTF de Babylon retourne déjà l'axe Z pour passer en repère
+    // gaucher : ajouter un demi-tour de plus faisait marcher le personnage à
+    // reculons, face à la caméra.
+    root.rotation.y = player.yaw;
 
     if (shadow && world) {
       // Descend jusqu'au premier bloc solide sous les pieds
